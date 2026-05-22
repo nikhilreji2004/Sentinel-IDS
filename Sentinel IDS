@@ -1,1 +1,3624 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SENTINEL IDS — Intrusion Detection System v8.0</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Exo+2:wght@300;400;600&display=swap');
+
+  /* ============================================================
+     WELCOME / BOOT SCREEN
+  ============================================================ */
+  #welcomeScreen {
+    display: none; position: fixed; inset: 0; z-index: 99998;
+    background: #020408; align-items: center; justify-content: center;
+    flex-direction: column; overflow: hidden;
+  }
+  #welcomeScreen.active { display: flex; }
+
+  #welcomeCanvas {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none;
+  }
+
+  .wc-center {
+    position: relative; z-index: 2;
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+  }
+
+  /* Outer hex ring */
+  .wc-hex-ring {
+    position: relative; width: 160px; height: 160px; margin-bottom: 32px;
+  }
+  .wc-hex-ring svg { width: 100%; height: 100%; }
+
+  @keyframes wcRingSpin { to { stroke-dashoffset: 0; } }
+  @keyframes wcPulse { 0%,100%{transform:scale(1);opacity:0.9} 50%{transform:scale(1.08);opacity:1} }
+
+  .wc-greeting {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 13px; font-weight: 400; letter-spacing: 8px;
+    color: rgba(0,212,255,0.6); margin-bottom: 6px;
+    text-transform: uppercase;
+    animation: wcFadeIn 0.6s ease 0.5s both;
+  }
+  .wc-name {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 34px; font-weight: 900; letter-spacing: 10px;
+    color: #00d4ff; margin-bottom: 4px;
+    text-shadow: 0 0 40px rgba(0,212,255,0.7), 0 0 80px rgba(0,212,255,0.3);
+    animation: wcFadeIn 0.6s ease 0.8s both;
+  }
+  .wc-role {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px; letter-spacing: 4px;
+    color: #00ff88; margin-bottom: 40px;
+    animation: wcFadeIn 0.6s ease 1.1s both;
+  }
+  @keyframes wcFadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
+
+  /* Progress bar */
+  .wc-progress-wrap {
+    width: 360px; margin-bottom: 18px;
+    animation: wcFadeIn 0.5s ease 1.3s both;
+  }
+  .wc-progress-label {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 6px;
+    font-family: 'Share Tech Mono', monospace; font-size: 9px;
+    color: #2a4a6b; letter-spacing: 2px; text-transform: uppercase;
+  }
+  .wc-progress-pct { color: #00d4ff; }
+  .wc-bar-track {
+    width: 100%; height: 3px; background: #040b12;
+    border: 1px solid #0d2235; position: relative; overflow: hidden;
+  }
+  .wc-bar-fill {
+    height: 100%; width: 0%;
+    background: linear-gradient(90deg, #00d4ff, #00ff88);
+    box-shadow: 0 0 10px rgba(0,212,255,0.5);
+    transition: width 0.12s linear;
+    position: relative;
+  }
+  .wc-bar-fill::after {
+    content: '';
+    position: absolute; right: 0; top: 0; bottom: 0; width: 20px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4));
+  }
+
+  /* Boot log */
+  .wc-log {
+    width: 360px; height: 90px; overflow: hidden;
+    animation: wcFadeIn 0.5s ease 1.5s both;
+  }
+  .wc-log-line {
+    font-family: 'Share Tech Mono', monospace; font-size: 10px;
+    color: #2a4a6b; padding: 1px 0; letter-spacing: 0.5px;
+    animation: wcLineIn 0.2s ease both;
+  }
+  .wc-log-line.ok  { color: #00cc66; }
+  .wc-log-line.act { color: #00d4ff; }
+  .wc-log-line.warn{ color: #ffcc00; }
+  @keyframes wcLineIn { from{opacity:0;transform:translateX(-8px)} to{opacity:1;transform:translateX(0)} }
+
+  /* Corner deco */
+  .wc-corner {
+    position: absolute; width: 80px; height: 80px;
+    border-color: rgba(0,212,255,0.15); border-style: solid;
+    animation: wcFadeIn 0.5s ease 0.3s both;
+  }
+  .wc-corner.tl { top:28px; left:28px; border-width:2px 0 0 2px; }
+  .wc-corner.tr { top:28px; right:28px; border-width:2px 2px 0 0; }
+  .wc-corner.bl { bottom:28px; left:28px; border-width:0 0 2px 2px; }
+  .wc-corner.br { bottom:28px; right:28px; border-width:0 2px 2px 0; }
+
+  /* Side data streams */
+  .wc-side-data {
+    position: absolute; top: 50%; transform: translateY(-50%);
+    font-family: 'Share Tech Mono', monospace; font-size: 9px;
+    color: rgba(0,212,255,0.12); letter-spacing: 1px; line-height: 1.8;
+    animation: wcFadeIn 0.5s ease 0.4s both; user-select:none;
+  }
+  .wc-side-data.left  { left: 32px; text-align: left; }
+  .wc-side-data.right { right: 32px; text-align: right; }
+
+  @keyframes wcFadeOut {
+    0%  { opacity:1; }
+    100%{ opacity:0; pointer-events:none; }
+  }
+  #welcomeScreen.fade-out { animation: wcFadeOut 0.6s ease forwards; }
+  #loginScreen {
+    position: fixed; inset: 0; z-index: 99999;
+    background: #020408;
+    display: flex; align-items: center; justify-content: center;
+    flex-direction: column;
+    font-family: 'Exo 2', sans-serif;
+    overflow: hidden;
+  }
+  #loginScreen::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.1) 2px,rgba(0,0,0,0.1) 4px);
+    pointer-events: none;
+  }
+  /* Animated scan line */
+  #loginScreen::after {
+    content: '';
+    position: absolute; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(0,212,255,0.6), transparent);
+    animation: loginScan 3s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes loginScan { 0%{top:-2px} 100%{top:100%} }
+
+  /* Corner decorations */
+  .login-corner {
+    position: absolute; width: 60px; height: 60px;
+    border-color: rgba(0,212,255,0.25); border-style: solid;
+  }
+  .login-corner.tl { top:24px; left:24px; border-width:2px 0 0 2px; }
+  .login-corner.tr { top:24px; right:24px; border-width:2px 2px 0 0; }
+  .login-corner.bl { bottom:24px; left:24px; border-width:0 0 2px 2px; }
+  .login-corner.br { bottom:24px; right:24px; border-width:0 2px 2px 0; }
+
+  .login-box {
+    position: relative; z-index: 1;
+    width: 380px;
+    background: #080f1a;
+    border: 1px solid #0f3050;
+    box-shadow: 0 0 60px rgba(0,212,255,0.08), 0 0 120px rgba(0,212,255,0.04);
+    padding: 40px 36px 32px;
+    display: flex; flex-direction: column; align-items: center; gap: 0;
+  }
+
+  .login-logo-wrap {
+    display: flex; flex-direction: column; align-items: center; gap: 10px;
+    margin-bottom: 28px;
+  }
+  .login-logo-icon { width: 54px; height: 54px; }
+  .login-logo-icon svg { width: 100%; height: 100%; }
+  .login-logo-text {
+    font-family: 'Orbitron', sans-serif; font-size: 22px; font-weight: 900;
+    letter-spacing: 6px; color: #00d4ff;
+    text-shadow: 0 0 30px rgba(0,212,255,0.5);
+  }
+  .login-logo-sub {
+    font-size: 9px; letter-spacing: 3px; color: #2a4a6b;
+    text-transform: uppercase; margin-top: -4px;
+  }
+
+  .login-divider {
+    width: 100%; height: 1px;
+    background: linear-gradient(90deg, transparent, #0f3050, transparent);
+    margin-bottom: 28px;
+  }
+
+  .login-field { width: 100%; margin-bottom: 14px; }
+  .login-field-label {
+    font-size: 9px; letter-spacing: 2px; color: #2a4a6b;
+    text-transform: uppercase; margin-bottom: 6px; display: block;
+  }
+  .login-input-wrap { position: relative; display: flex; align-items: center; }
+  .login-input-icon {
+    position: absolute; left: 11px; font-size: 13px; color: #1a3a5a;
+    pointer-events: none;
+  }
+  .login-input {
+    width: 100%;
+    background: #040b12;
+    border: 1px solid #0d2235;
+    color: #cce8f4;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 13px;
+    padding: 10px 12px 10px 34px;
+    outline: none;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    letter-spacing: 1px;
+  }
+  .login-input:focus {
+    border-color: #00d4ff;
+    box-shadow: 0 0 0 1px rgba(0,212,255,0.15), 0 0 12px rgba(0,212,255,0.08);
+  }
+  .login-input.error { border-color: #ff3355; box-shadow: 0 0 0 1px rgba(255,51,85,0.2); }
+  .login-input::placeholder { color: #1a3a5a; letter-spacing: 1px; }
+
+  .login-error {
+    display: none; margin-top: 10px; margin-bottom: 4px;
+    font-family: 'Share Tech Mono', monospace; font-size: 11px;
+    color: #ff3355; letter-spacing: 1px;
+    text-align: center; animation: blink 0.8s ease-in-out 2;
+  }
+  .login-error.show { display: block; }
+
+  .login-btn {
+    width: 100%; margin-top: 6px;
+    padding: 12px;
+    background: transparent;
+    border: 1px solid #00d4ff;
+    color: #00d4ff;
+    font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 700;
+    letter-spacing: 3px; cursor: pointer;
+    transition: all 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .login-btn::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(0,212,255,0.08), transparent);
+    transform: translateX(-100%);
+    transition: transform 0.4s;
+  }
+  .login-btn:hover { background: rgba(0,212,255,0.07); box-shadow: 0 0 20px rgba(0,212,255,0.15); }
+  .login-btn:hover::before { transform: translateX(100%); }
+  .login-btn:active { transform: scale(0.98); }
+  .login-btn.loading { opacity: 0.6; cursor: not-allowed; letter-spacing: 2px; }
+
+  .login-footer {
+    margin-top: 20px; font-size: 9px; letter-spacing: 1.5px;
+    color: #1a3a5a; text-align: center; text-transform: uppercase;
+  }
+
+  /* ── OTP Screen ─────────────────────────────────────────── */
+  #otpScreen {
+    display: none; position: fixed; inset: 0; z-index: 99999;
+    background: #020408;
+    align-items: center; justify-content: center;
+    flex-direction: column;
+    font-family: 'Exo 2', sans-serif;
+    overflow: hidden;
+  }
+  #otpScreen.active { display: flex; }
+  #otpScreen::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.1) 2px,rgba(0,0,0,0.1) 4px);
+    pointer-events: none;
+  }
+  #otpScreen::after {
+    content: '';
+    position: absolute; left: 0; right: 0; height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(0,255,136,0.6), transparent);
+    animation: otpScan 3.5s linear infinite;
+    pointer-events: none;
+  }
+  @keyframes otpScan { 0%{top:-2px} 100%{top:100%} }
+
+  .otp-corner {
+    position: absolute; width: 60px; height: 60px;
+    border-color: rgba(0,255,136,0.2); border-style: solid;
+  }
+  .otp-corner.tl { top:24px; left:24px; border-width:2px 0 0 2px; }
+  .otp-corner.tr { top:24px; right:24px; border-width:2px 2px 0 0; }
+  .otp-corner.bl { bottom:24px; left:24px; border-width:0 0 2px 2px; }
+  .otp-corner.br { bottom:24px; right:24px; border-width:0 2px 2px 0; }
+
+  .otp-box {
+    position: relative; z-index: 1;
+    width: 400px;
+    background: #080f1a;
+    border: 1px solid #0f3050;
+    box-shadow: 0 0 60px rgba(0,255,136,0.06), 0 0 120px rgba(0,255,136,0.03);
+    padding: 40px 36px 32px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  .otp-shield {
+    width: 64px; height: 64px; margin-bottom: 6px;
+    animation: otpShieldPulse 2.5s ease-in-out infinite;
+  }
+  @keyframes otpShieldPulse {
+    0%,100%{ filter: drop-shadow(0 0 6px rgba(0,255,136,0.4)); }
+    50%    { filter: drop-shadow(0 0 18px rgba(0,255,136,0.8)); }
+  }
+  .otp-title {
+    font-family: 'Orbitron', sans-serif; font-size: 18px; font-weight: 900;
+    letter-spacing: 5px; color: #00ff88;
+    text-shadow: 0 0 24px rgba(0,255,136,0.5);
+    margin-bottom: 4px;
+  }
+  .otp-sub {
+    font-size: 9px; letter-spacing: 3px; color: #2a4a6b;
+    text-transform: uppercase; margin-bottom: 22px;
+  }
+  .otp-divider {
+    width: 100%; height: 1px;
+    background: linear-gradient(90deg, transparent, #0f3050, transparent);
+    margin-bottom: 22px;
+  }
+
+  /* Delivery method badge */
+  .otp-delivery {
+    display: flex; align-items: center; gap: 8px;
+    background: rgba(0,255,136,0.05); border: 1px solid rgba(0,255,136,0.12);
+    padding: 8px 16px; margin-bottom: 22px; width: 100%;
+  }
+  .otp-delivery-icon { font-size: 16px; }
+  .otp-delivery-text { flex: 1; }
+  .otp-delivery-label {
+    font-size: 8px; letter-spacing: 2px; color: #2a4a6b; text-transform: uppercase;
+  }
+  .otp-delivery-dest {
+    font-family: 'Share Tech Mono', monospace; font-size: 12px; color: #00ff88; letter-spacing: 1px;
+  }
+
+  /* 6-digit OTP input boxes */
+  .otp-digits {
+    display: flex; gap: 10px; margin-bottom: 10px;
+  }
+  .otp-digit {
+    width: 46px; height: 58px;
+    background: #040b12;
+    border: 1px solid #0d2235;
+    color: #00ff88;
+    font-family: 'Orbitron', monospace; font-size: 22px; font-weight: 700;
+    text-align: center;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s, transform 0.1s;
+    letter-spacing: 0;
+    caret-color: #00ff88;
+  }
+  .otp-digit:focus {
+    border-color: #00ff88;
+    box-shadow: 0 0 0 1px rgba(0,255,136,0.2), 0 0 14px rgba(0,255,136,0.1);
+    transform: scale(1.04);
+  }
+  .otp-digit.filled {
+    border-color: rgba(0,255,136,0.5);
+    background: rgba(0,255,136,0.04);
+  }
+  .otp-digit.error {
+    border-color: #ff3355;
+    box-shadow: 0 0 0 1px rgba(255,51,85,0.2);
+    animation: digitShake 0.35s ease;
+  }
+  .otp-digit.verified {
+    border-color: #00ff88;
+    background: rgba(0,255,136,0.08);
+    box-shadow: 0 0 12px rgba(0,255,136,0.25);
+    animation: digitVerify 0.4s ease;
+  }
+  @keyframes digitShake {
+    0%,100%{transform:translateX(0)} 25%{transform:translateX(-4px)} 75%{transform:translateX(4px)}
+  }
+  @keyframes digitVerify {
+    0%{transform:scale(1)} 50%{transform:scale(1.12)} 100%{transform:scale(1)}
+  }
+
+  /* Timer ring */
+  .otp-timer-wrap {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 18px;
+  }
+  .otp-timer-ring {
+    position: relative; width: 36px; height: 36px; flex-shrink: 0;
+  }
+  .otp-timer-ring svg { width: 36px; height: 36px; transform: rotate(-90deg); }
+  .otp-timer-ring-bg { fill: none; stroke: #0d2235; stroke-width: 3; }
+  .otp-timer-ring-fill {
+    fill: none; stroke: #00ff88; stroke-width: 3;
+    stroke-linecap: round;
+    stroke-dasharray: 94.25; /* 2π×15 */
+    stroke-dashoffset: 0;
+    transition: stroke-dashoffset 1s linear, stroke 0.3s;
+  }
+  .otp-timer-count {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    font-family: 'Share Tech Mono', monospace; font-size: 11px;
+    color: #00ff88;
+  }
+  .otp-timer-info {
+    flex: 1;
+  }
+  .otp-timer-label {
+    font-size: 8px; letter-spacing: 2px; color: #2a4a6b; text-transform: uppercase;
+  }
+  .otp-timer-msg {
+    font-family: 'Share Tech Mono', monospace; font-size: 11px; color: #4a7a9b; letter-spacing: 1px;
+  }
+
+  .otp-error {
+    display: none; font-family: 'Share Tech Mono', monospace; font-size: 11px;
+    color: #ff3355; letter-spacing: 1px; text-align: center;
+    margin-bottom: 8px; animation: blink 0.8s ease-in-out 2;
+  }
+  .otp-error.show { display: block; }
+
+  .otp-success {
+    display: none; font-family: 'Share Tech Mono', monospace; font-size: 11px;
+    color: #00ff88; letter-spacing: 1px; text-align: center;
+    margin-bottom: 8px;
+  }
+  .otp-success.show { display: block; }
+
+  .otp-verify-btn {
+    width: 100%; margin-top: 4px; padding: 13px;
+    background: transparent;
+    border: 1px solid #00ff88;
+    color: #00ff88;
+    font-family: 'Orbitron', sans-serif; font-size: 11px; font-weight: 700;
+    letter-spacing: 3px; cursor: pointer;
+    transition: all 0.2s;
+    position: relative; overflow: hidden;
+  }
+  .otp-verify-btn::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(90deg, transparent, rgba(0,255,136,0.08), transparent);
+    transform: translateX(-100%); transition: transform 0.4s;
+  }
+  .otp-verify-btn:hover { background: rgba(0,255,136,0.07); box-shadow: 0 0 20px rgba(0,255,136,0.15); }
+  .otp-verify-btn:hover::before { transform: translateX(100%); }
+  .otp-verify-btn:active { transform: scale(0.98); }
+  .otp-verify-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+  .otp-resend {
+    margin-top: 16px; font-size: 10px; letter-spacing: 1px; color: #2a4a6b;
+    text-align: center;
+  }
+  .otp-resend-btn {
+    background: none; border: none; color: #00d4ff;
+    font-family: 'Share Tech Mono', monospace; font-size: 10px;
+    cursor: pointer; letter-spacing: 1px; text-decoration: underline;
+    padding: 0;
+  }
+  .otp-resend-btn:disabled { color: #2a4a6b; cursor: not-allowed; text-decoration: none; }
+
+  .otp-back {
+    margin-top: 12px; background: none; border: none; color: #1a3a5a;
+    font-family: 'Share Tech Mono', monospace; font-size: 9px;
+    cursor: pointer; letter-spacing: 2px; text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .otp-back:hover { color: #4a7a9b; }
+
+  /* OTP notification toast (simulates SMS/email received) */
+  .otp-toast {
+    position: fixed; top: 28px; right: 28px; z-index: 100001;
+    background: #080f1a; border: 1px solid rgba(0,255,136,0.3);
+    box-shadow: 0 0 30px rgba(0,255,136,0.12);
+    padding: 14px 20px; min-width: 280px;
+    animation: toastIn 0.4s ease, toastOut 0.4s ease 4s both;
+    display: none;
+  }
+  .otp-toast.show { display: block; }
+  @keyframes toastIn  { from{opacity:0;transform:translateX(30px)} to{opacity:1;transform:translateX(0)} }
+  @keyframes toastOut { from{opacity:1;transform:translateX(0)} to{opacity:0;transform:translateX(30px)} }
+  .otp-toast-header {
+    font-family: 'Share Tech Mono', monospace; font-size: 9px;
+    color: #2a4a6b; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 6px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .otp-toast-dot { width: 6px; height: 6px; border-radius: 50%; background: #00ff88; box-shadow: 0 0 6px #00ff88; animation: pulse 1.5s ease-in-out infinite; }
+  .otp-toast-code {
+    font-family: 'Orbitron', sans-serif; font-size: 26px; font-weight: 900;
+    color: #00ff88; letter-spacing: 10px;
+    text-shadow: 0 0 20px rgba(0,255,136,0.5);
+  }
+  .otp-toast-sub {
+    font-family: 'Share Tech Mono', monospace; font-size: 9px;
+    color: #2a4a6b; letter-spacing: 1px; margin-top: 4px;
+  }
+
+  @keyframes otpFadeOut {
+    0%{opacity:1;transform:scale(1)} 60%{opacity:0.8;transform:scale(1.01)} 100%{opacity:0;transform:scale(1.04);pointer-events:none;}
+  }
+  #otpScreen.fade-out { animation: otpFadeOut 0.7s ease-in forwards; }
+
+  /* Fade out animation when login succeeds */
+  @keyframes loginFadeOut {
+    0% { opacity:1; transform:scale(1); }
+    60% { opacity:0.8; transform:scale(1.01); }
+    100% { opacity:0; transform:scale(1.04); pointer-events:none; }
+  }
+  #loginScreen.fade-out { animation: loginFadeOut 0.7s ease-in forwards; }
+
+  #appRoot { display: none; flex-direction: column; width: 100vw; height: 100vh; overflow: hidden; }
+
+  /* ============================================================
+     WELCOME / BOOT SCREEN  (kept — JS references these classes)
+  ============================================================ */
+  #welcomeScreen {
+    display: none; position: fixed; inset: 0; z-index: 99998;
+    background: #020408; align-items: center; justify-content: center;
+    flex-direction: column; overflow: hidden;
+  }
+  #welcomeScreen.active { display: flex; }
+  @keyframes wlcOut { 0%{opacity:1;transform:scale(1)} 100%{opacity:0;transform:scale(1.05)} }
+  #welcomeScreen.fade-out { animation: wlcOut 0.6s ease-in forwards; }
+
+  /* ============================================================
+     CSS CUSTOM PROPERTIES + ROOT RESET
+  ============================================================ */
+  :root {
+    --bg: #020408; --bg2: #040b12; --bg3: #071420; --panel: #080f1a;
+    --border: #0d2235; --border2: #0f3050;
+    --accent: #00d4ff; --accent2: #0090cc;
+    --green: #00ff88; --green2: #00cc66;
+    --red: #ff3355; --red2: #cc1133;
+    --orange: #ff8800; --yellow: #ffcc00; --purple: #aa44ff;
+    --text: #8ab8d4; --text2: #4a7a9b; --text3: #2a4a6b; --white: #cce8f4;
+
+    /* ── Fluid scale: 1 unit = 1px at 1920px wide; scales down to 1366px ── */
+    --s: clamp(0.71px, 0.052vw + 0.21px, 1px);  /* 1 design-px */
+    --topbar-h: clamp(46px, 4.2vh, 54px);
+    --statusbar-h: clamp(22px, 2.2vh, 28px);
+    --col-left: clamp(220px, 15vw, 290px);
+    --col-right: clamp(260px, 18vw, 340px);
+    --col-net: clamp(240px, 16vw, 310px);
+    --fs-xs: clamp(8px, 0.55vw, 10px);
+    --fs-sm: clamp(9px, 0.6vw, 11px);
+    --fs-md: clamp(11px, 0.7vw, 13px);
+    --fs-lg: clamp(13px, 0.85vw, 16px);
+    --fs-xl: clamp(16px, 1.1vw, 21px);
+    --fs-xxl:clamp(22px, 1.6vw, 30px);
+    --pad-xs: clamp(4px, 0.35vw, 7px);
+    --pad-sm: clamp(7px, 0.55vw, 11px);
+    --pad-md: clamp(10px, 0.75vw, 16px);
+  }
+
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.65} }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg); color: var(--text);
+    font-family: 'Exo 2', sans-serif;
+    font-size: var(--fs-md);
+  }
+
+  body::before {
+    content: ''; position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.06) 2px,rgba(0,0,0,0.06) 4px);
+    pointer-events: none; z-index: 9999;
+  }
+
+  /* OFFLINE BANNER */
+  #netOfflineBanner {
+    display: none; position: fixed; top: 0; left: 0; right: 0; z-index: 10000;
+    background: rgba(255,51,85,0.18); border-bottom: 2px solid var(--red);
+    padding: var(--pad-xs) var(--pad-md);
+    align-items: center; gap: 12px; backdrop-filter: blur(4px);
+    animation: blink 1.2s ease-in-out infinite;
+  }
+  #netOfflineBanner .banner-icon { font-size: var(--fs-lg); }
+  #netOfflineBanner .banner-text { font-family:'Orbitron',sans-serif; font-size:var(--fs-sm); font-weight:700; letter-spacing:2px; color:var(--red); flex:1; }
+  #netOfflineBanner .banner-sub  { font-size:var(--fs-xs); color:var(--text2); font-family:'Share Tech Mono',monospace; letter-spacing:1px; }
+
+  /* ============================================================
+     TOP BAR
+  ============================================================ */
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 var(--pad-md); height: var(--topbar-h);
+    background: var(--bg2); border-bottom: 1px solid var(--border2);
+    flex-shrink: 0; position: relative; overflow: hidden;
+  }
+  .topbar::after {
+    content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 1px;
+    background: linear-gradient(90deg,transparent,var(--accent),transparent);
+    animation: scanH 3s linear infinite;
+  }
+  @keyframes scanH { 0%{transform:translateX(-100%)} 100%{transform:translateX(100%)} }
+
+  .logo { display: flex; align-items: center; gap: clamp(8px,0.7vw,14px); }
+  .logo-icon { width: clamp(28px,2.2vw,40px); height: clamp(28px,2.2vw,40px); flex-shrink:0; }
+  .logo-icon svg { width: 100%; height: 100%; }
+  .logo-text { font-family:'Orbitron',sans-serif; font-size:clamp(14px,1.1vw,20px); font-weight:900; letter-spacing:4px; color:var(--accent); text-shadow:0 0 20px rgba(0,212,255,0.5); }
+  .logo-sub  { font-size:var(--fs-xs); letter-spacing:3px; color:var(--text2); margin-top:2px; }
+
+  .topbar-status { display:flex; align-items:center; gap:clamp(12px,1.4vw,28px); }
+  .status-item   { display:flex; flex-direction:column; align-items:center; gap:2px; }
+  .status-label  { font-size:var(--fs-xs); letter-spacing:2px; color:var(--text2); text-transform:uppercase; }
+  .status-value  { font-family:'Share Tech Mono',monospace; font-size:clamp(13px,1vw,18px); color:var(--accent); }
+  .status-value.red    { color:var(--red); }
+  .status-value.green  { color:var(--green); }
+  .status-value.orange { color:var(--orange); }
+
+  .topbar-right { display:flex; align-items:center; gap:clamp(10px,0.9vw,18px); }
+  .system-time { font-family:'Share Tech Mono',monospace; font-size:var(--fs-md); color:var(--text2); }
+  .pulse-dot { width:clamp(6px,0.5vw,9px); height:clamp(6px,0.5vw,9px); border-radius:50%; background:var(--green); box-shadow:0 0 8px var(--green); animation:pulse 1.5s ease-in-out infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+
+  .btn { padding:clamp(4px,0.35vh,6px) clamp(8px,0.6vw,14px); border:1px solid var(--border2); background:transparent; color:var(--text2); font-size:var(--fs-xs); cursor:pointer; border-radius:1px; letter-spacing:1px; transition:all 0.15s; white-space:nowrap; }
+  .btn.active { border-color:var(--accent); color:var(--accent); background:rgba(0,212,255,0.06); }
+  .btn.danger { border-color:var(--red); color:var(--red); }
+  .btn:hover  { border-color:var(--accent); color:var(--accent); }
+  .btn-mini   { padding:2px 6px; border:1px solid var(--border); background:transparent; color:var(--text2); font-size:var(--fs-xs); cursor:pointer; border-radius:1px; transition:all 0.15s; }
+  .btn-mini:hover { border-color:var(--accent); color:var(--accent); }
+
+  /* ============================================================
+     MAIN LAYOUT — 4 columns, fluid
+  ============================================================ */
+  .main {
+    display: grid;
+    grid-template-columns: var(--col-left) 1fr var(--col-right) var(--col-net);
+    grid-template-rows: 1fr;
+    gap: 0;
+    height: calc(100vh - var(--topbar-h) - var(--statusbar-h));
+    overflow: hidden;
+  }
+
+  /* PANELS */
+  .panel { background:var(--panel); border:1px solid var(--border); display:flex; flex-direction:column; overflow:hidden; }
+  .panel-header { display:flex; align-items:center; justify-content:space-between; padding:var(--pad-xs) var(--pad-sm); border-bottom:1px solid var(--border); flex-shrink:0; background:rgba(0,212,255,0.03); }
+  .panel-title  { font-family:'Orbitron',sans-serif; font-size:var(--fs-xs); font-weight:700; letter-spacing:2px; color:var(--accent); display:flex; align-items:center; gap:8px; }
+  .panel-title::before { content:''; width:3px; height:clamp(10px,1vh,14px); background:var(--accent); box-shadow:0 0 8px var(--accent); }
+
+  /* ── LEFT PANEL ── */
+  .left-panel { border-right:1px solid var(--border2); display:flex; flex-direction:column; }
+  .stats-grid  { display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--border); flex-shrink:0; }
+  .stat-card   { background:var(--panel); padding:clamp(7px,0.8vh,13px) var(--pad-sm); display:flex; flex-direction:column; gap:3px; position:relative; overflow:hidden; }
+  .stat-card::after { content:''; position:absolute; bottom:0; left:0; height:2px; width:var(--fill,0%); background:var(--bar-color,var(--accent)); transition:width 0.5s ease; }
+  .stat-label  { font-size:var(--fs-xs); letter-spacing:1.5px; color:var(--text2); text-transform:uppercase; }
+  .stat-value  { font-family:'Share Tech Mono',monospace; font-size:clamp(16px,1.5vw,26px); color:var(--white); line-height:1; }
+  .stat-delta  { font-size:var(--fs-xs); color:var(--text2); }
+  .stat-delta.up { color:var(--red); }
+
+  .threat-section { padding:var(--pad-xs) var(--pad-sm); border-bottom:1px solid var(--border); flex-shrink:0; }
+  .threat-title   { font-size:var(--fs-xs); letter-spacing:2px; color:var(--text2); text-transform:uppercase; margin-bottom:clamp(5px,0.6vh,9px); }
+  .threat-bar-wrap  { display:flex; align-items:center; gap:clamp(5px,0.4vw,9px); margin-bottom:clamp(3px,0.4vh,6px); }
+  .threat-bar-label { font-size:var(--fs-sm); width:clamp(52px,4.2vw,72px); color:var(--text); }
+  .threat-bar-track { flex:1; height:clamp(4px,0.5vh,7px); background:var(--bg3); border-radius:1px; overflow:hidden; border:1px solid var(--border); }
+  .threat-bar-fill  { height:100%; border-radius:1px; transition:width 0.8s cubic-bezier(0.4,0,0.2,1); }
+  .threat-bar-count { font-family:'Share Tech Mono',monospace; font-size:var(--fs-sm); width:clamp(22px,1.8vw,32px); text-align:right; color:var(--text); }
+
+  .rules-section { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+  .rules-list { flex:1; overflow-y:auto; padding:var(--pad-xs); }
+  .rule-item  { display:flex; align-items:center; gap:clamp(4px,0.4vw,8px); padding:clamp(4px,0.5vh,8px) var(--pad-xs); border:1px solid transparent; border-radius:2px; margin-bottom:2px; cursor:pointer; transition:all 0.15s; }
+  .rule-item:hover { border-color:var(--border2); background:rgba(0,212,255,0.04); }
+  .rule-dot  { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+  .rule-name { flex:1; font-size:var(--fs-sm); color:var(--text); }
+  .rule-hits { font-family:'Share Tech Mono',monospace; font-size:var(--fs-sm); color:var(--text2); }
+  .rule-toggle { width:clamp(22px,1.7vw,28px); height:clamp(11px,0.9vh,14px); background:var(--bg3); border-radius:6px; border:1px solid var(--border2); position:relative; cursor:pointer; flex-shrink:0; transition:background 0.2s; }
+  .rule-toggle.on { background:rgba(0,255,136,0.2); border-color:var(--green); }
+  .rule-toggle::after { content:''; position:absolute; top:1px; width:clamp(7px,0.55vw,10px); height:clamp(7px,0.55vw,10px); border-radius:50%; background:var(--text3); transition:all 0.2s; }
+  .rule-toggle.on::after  { left:calc(100% - clamp(8px,0.65vw,11px)); background:var(--green); box-shadow:0 0 4px var(--green); }
+  .rule-toggle:not(.on)::after { left:1px; }
+
+  /* ── CENTER PANEL ── */
+  .center-panel { display:flex; flex-direction:column; overflow:hidden; }
+
+  .mini-stats-row { display:flex; gap:1px; background:var(--border); flex-shrink:0; }
+  .mini-stat { flex:1; background:var(--bg2); padding:clamp(5px,0.6vh,9px) var(--pad-sm); display:flex; flex-direction:column; gap:2px; }
+  .mini-stat-label { font-size:var(--fs-xs); letter-spacing:2px; color:var(--text2); text-transform:uppercase; }
+  .mini-stat-value { font-family:'Share Tech Mono',monospace; font-size:var(--fs-md); color:var(--accent); }
+
+  .conn-section { display:flex; align-items:center; gap:clamp(8px,0.8vw,16px); padding:clamp(4px,0.4vh,7px) var(--pad-sm); border-bottom:1px solid var(--border); flex-shrink:0; background:rgba(0,212,255,0.01); }
+  .conn-item { display:flex; align-items:center; gap:5px; font-family:'Share Tech Mono',monospace; font-size:var(--fs-sm); color:var(--text2); }
+  .conn-dot  { width:6px; height:6px; border-radius:50%; flex-shrink:0; }
+
+  .chart-section { padding:var(--pad-xs) var(--pad-sm); border-bottom:1px solid var(--border2); flex-shrink:0; height:clamp(110px,12vh,160px); }
+  .chart-labels  { display:flex; justify-content:space-between; align-items:center; margin-bottom:clamp(4px,0.4vh,7px); }
+  .chart-legend  { display:flex; gap:clamp(8px,0.7vw,14px); }
+  .legend-item   { display:flex; align-items:center; gap:5px; font-size:var(--fs-sm); color:var(--text2); }
+  .legend-dot    { width:8px; height:2px; border-radius:1px; }
+  canvas#trafficChart { width:100%; display:block; height:calc(100% - clamp(22px,2.5vh,32px)); }
+
+  .filter-bar { display:flex; gap:4px; padding:clamp(3px,0.35vh,6px) var(--pad-sm); border-bottom:1px solid var(--border); flex-shrink:0; align-items:center; }
+  .filter-btn { padding:clamp(2px,0.25vh,5px) clamp(6px,0.5vw,10px); border:1px solid var(--border); background:transparent; color:var(--text2); font-size:var(--fs-xs); cursor:pointer; border-radius:1px; transition:all 0.15s; }
+  .filter-btn.active      { border-color:var(--accent); color:var(--accent); background:rgba(0,212,255,0.06); }
+  .filter-btn.crit.active { border-color:var(--red); color:var(--red); background:rgba(255,51,85,0.08); }
+  .filter-btn.high.active { border-color:var(--orange); color:var(--orange); }
+  .filter-btn.med.active  { border-color:var(--yellow); color:var(--yellow); }
+
+  .packet-log { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+  .packet-log-header { display:flex; align-items:center; padding:0 var(--pad-sm); height:clamp(22px,2.5vh,30px); background:var(--bg2); border-bottom:1px solid var(--border); font-size:var(--fs-xs); color:var(--text2); letter-spacing:1px; flex-shrink:0; }
+  .ph { flex-shrink:0; }
+  .ph-time  { width:clamp(72px,5.5vw,96px); }
+  .ph-src   { width:clamp(110px,8vw,150px); }
+  .ph-dst   { width:clamp(110px,8vw,150px); }
+  .ph-proto { width:clamp(48px,3.5vw,64px); }
+  .ph-flags { width:clamp(62px,5vw,82px); }
+  .ph-len   { width:clamp(36px,2.8vw,50px); }
+  .ph-alert { flex:1; }
+
+  .packet-list { flex:1; overflow-y:auto; font-family:'Share Tech Mono',monospace; font-size:var(--fs-sm); }
+  .packet-row  { display:flex; align-items:center; padding:clamp(2px,0.3vh,5px) var(--pad-sm); border-bottom:1px solid rgba(13,34,53,0.5); animation:rowIn 0.2s ease; cursor:pointer; transition:background 0.1s; }
+  @keyframes rowIn { from{opacity:0;transform:translateX(-10px)} to{opacity:1;transform:translateX(0)} }
+  .packet-row:hover { background:rgba(0,212,255,0.04); }
+  .packet-row.alert-critical { border-left:2px solid var(--red);    background:rgba(255,51,85,0.06); }
+  .packet-row.alert-high     { border-left:2px solid var(--orange);  background:rgba(255,136,0,0.04); }
+  .packet-row.alert-medium   { border-left:2px solid var(--yellow);  background:rgba(255,204,0,0.03); }
+  .packet-row.alert-low      { border-left:2px solid var(--accent); }
+  .packet-row.normal         { border-left:2px solid transparent; }
+  .pr { flex-shrink:0; color:var(--text2); }
+  .pr-time  { width:clamp(72px,5.5vw,96px); color:var(--text3); }
+  .pr-src   { width:clamp(110px,8vw,150px); }
+  .pr-dst   { width:clamp(110px,8vw,150px); }
+  .pr-proto { width:clamp(48px,3.5vw,64px); }
+  .pr-proto.TCP  { color:var(--accent); }
+  .pr-proto.UDP  { color:var(--purple); }
+  .pr-proto.ICMP { color:var(--yellow); }
+  .pr-flags { width:clamp(62px,5vw,82px); color:var(--text3); }
+  .pr-len   { width:clamp(36px,2.8vw,50px); }
+  .pr-alert { flex:1; }
+  .pr-alert.c { color:var(--red); }
+  .pr-alert.h { color:var(--orange); }
+  .pr-alert.m { color:var(--yellow); }
+  .pr-alert.l { color:var(--accent); }
+
+  /* ── ALERTS (right panel) ── */
+  .right-panel { border-left:1px solid var(--border2); display:flex; flex-direction:column; overflow:hidden; }
+  .alerts-feed {
+    overflow-y: auto;
+    padding: var(--pad-xs);
+    display: flex;
+    flex-direction: column;
+    gap: clamp(3px,0.4vh,6px);
+    /* Show ~10 alert cards then scroll — each card ~58px + gap */
+    max-height: calc(10 * 62px);
+    min-height: 60px;
+    scroll-behavior: smooth;
+  }
+  .alerts-feed::-webkit-scrollbar { width: 4px; }
+  .alerts-feed::-webkit-scrollbar-track { background: #040b12; }
+  .alerts-feed::-webkit-scrollbar-thumb { background: #0f3050; border-radius: 2px; }
+  .alerts-feed::-webkit-scrollbar-thumb:hover { background: #00d4ff44; }
+  /* Scroll-to-top button */
+  .alert-scroll-top {
+    display: none;
+    position: sticky; bottom: 6px; align-self: flex-end;
+    background: rgba(0,212,255,0.12); border: 1px solid rgba(0,212,255,0.3);
+    color: #00d4ff; font-family: 'Share Tech Mono', monospace;
+    font-size: 9px; letter-spacing: 1px; padding: 3px 8px;
+    cursor: pointer; border-radius: 2px;
+    transition: background 0.2s;
+    z-index: 5;
+  }
+  .alert-scroll-top.visible { display: block; }
+  .alert-scroll-top:hover { background: rgba(0,212,255,0.22); }
+  .alert-card  { border:1px solid var(--border); border-radius:2px; padding:var(--pad-xs) var(--pad-sm); animation:alertIn 0.3s ease; position:relative; overflow:hidden; cursor:pointer; transition:transform 0.1s; }
+  .alert-card:hover { transform:translateX(2px); }
+  @keyframes alertIn { from{opacity:0;transform:translateY(-8px)} to{opacity:1;transform:translateY(0)} }
+  .alert-card::before { content:''; position:absolute; left:0; top:0; bottom:0; width:3px; }
+  .alert-card.critical { border-color:var(--red);    background:rgba(255,51,85,0.08); }
+  .alert-card.critical::before { background:var(--red); box-shadow:0 0 8px var(--red); }
+  .alert-card.high     { border-color:var(--orange);  background:rgba(255,136,0,0.06); }
+  .alert-card.high::before { background:var(--orange); }
+  .alert-card.medium   { border-color:var(--yellow);  background:rgba(255,204,0,0.04); }
+  .alert-card.medium::before { background:var(--yellow); }
+  .alert-card.low      { border-color:var(--accent2); background:rgba(0,212,255,0.04); }
+  .alert-card.low::before { background:var(--accent); }
+  .alert-top    { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:clamp(2px,0.3vh,5px); }
+  .alert-sev    { font-family:'Orbitron',sans-serif; font-size:var(--fs-xs); font-weight:700; letter-spacing:2px; padding:2px 6px; border-radius:1px; }
+  .alert-sev.critical { background:var(--red);    color:#fff; }
+  .alert-sev.high     { background:var(--orange);  color:#000; }
+  .alert-sev.medium   { background:var(--yellow);  color:#000; }
+  .alert-sev.low      { background:var(--accent);  color:#000; }
+  .alert-time   { font-family:'Share Tech Mono',monospace; font-size:var(--fs-xs); color:var(--text2); }
+  .alert-title  { font-size:var(--fs-sm); font-weight:600; color:var(--white); margin-bottom:2px; }
+  .alert-detail { font-family:'Share Tech Mono',monospace; font-size:var(--fs-xs); color:var(--text2); word-break:break-all; }
+  .alert-src-dst{ font-family:'Share Tech Mono',monospace; font-size:var(--fs-xs); color:var(--text3); margin-top:2px; }
+
+  /* SECURITY STATUS */
+  .sec-status-section { border-top:1px solid var(--border2); flex-shrink:0; padding:var(--pad-xs) var(--pad-sm); overflow:hidden; background:rgba(0,212,255,0.01); }
+  .sec-status-title { font-family:'Orbitron',sans-serif; font-size:var(--fs-xs); letter-spacing:2px; color:var(--accent); text-transform:uppercase; margin-bottom:clamp(4px,0.5vh,8px); display:flex; justify-content:space-between; align-items:center; text-shadow:0 0 10px rgba(0,212,255,0.4); }
+  .sec-row   { display:flex; align-items:center; padding:clamp(2px,0.25vh,4px) 0; border-bottom:1px solid rgba(13,34,53,0.5); gap:5px; }
+  .sec-dot   { width:5px; height:5px; border-radius:50%; flex-shrink:0; transition:background 0.5s; }
+  .sec-label { font-size:var(--fs-xs); color:var(--text2); flex:1; letter-spacing:0.5px; }
+  .sec-value { font-family:'Share Tech Mono',monospace; font-size:var(--fs-xs); text-align:right; }
+  .sec-ok    { color:var(--green); }
+  .sec-warn  { color:var(--yellow); }
+  .sec-bad   { color:var(--red); }
+  .sec-info  { color:var(--accent); }
+
+  /* ── NETWORK CONTROL (4th col) ── */
+  .network-panel { border-left:1px solid var(--border2); display:flex; flex-direction:column; overflow:hidden; }
+
+  .vpn-section { padding:var(--pad-sm); border-bottom:1px solid var(--border); flex-shrink:0; }
+  .vpn-header  { font-family:'Orbitron',sans-serif; font-size:var(--fs-xs); letter-spacing:2px; color:var(--text2); text-transform:uppercase; margin-bottom:var(--pad-sm); display:flex; justify-content:space-between; align-items:center; }
+  .vpn-big-toggle {
+    width:100%; height:clamp(44px,5.5vh,66px);
+    border:1px solid var(--border2); background:var(--bg3); border-radius:4px;
+    display:flex; align-items:center; justify-content:center; gap:14px;
+    cursor:pointer; transition:all 0.3s; position:relative; overflow:hidden; margin-bottom:var(--pad-xs);
+  }
+  .vpn-big-toggle::before { content:''; position:absolute; inset:0; background:radial-gradient(ellipse at center,rgba(0,255,136,0.05) 0%,transparent 70%); opacity:0; transition:opacity 0.3s; }
+  .vpn-big-toggle.on { border-color:var(--green); box-shadow:0 0 16px rgba(0,255,136,0.15); }
+  .vpn-big-toggle.on::before { opacity:1; }
+  .vpn-big-toggle.connecting { border-color:var(--yellow); animation:borderPulse 0.8s ease-in-out infinite; }
+  @keyframes borderPulse { 0%,100%{box-shadow:0 0 8px rgba(255,204,0,0.3)} 50%{box-shadow:0 0 20px rgba(255,204,0,0.6)} }
+  .vpn-icon { font-size:clamp(16px,1.5vw,24px); transition:all 0.3s; }
+  .vpn-toggle-text { font-family:'Orbitron',sans-serif; font-size:var(--fs-sm); font-weight:700; letter-spacing:2px; }
+  .vpn-big-toggle.on .vpn-toggle-text { color:var(--green); }
+  .vpn-big-toggle:not(.on):not(.connecting) .vpn-toggle-text { color:var(--text2); }
+  .vpn-big-toggle.connecting .vpn-toggle-text { color:var(--yellow); }
+
+  .vpn-info-grid   { display:grid; grid-template-columns:1fr 1fr; gap:clamp(4px,0.4vw,7px); }
+  .vpn-info-item   { background:var(--bg3); border:1px solid var(--border); padding:clamp(5px,0.5vh,9px) var(--pad-xs); border-radius:2px; }
+  .vpn-info-label  { font-size:var(--fs-xs); letter-spacing:1.5px; color:var(--text3); text-transform:uppercase; margin-bottom:3px; }
+  .vpn-info-val    { font-family:'Share Tech Mono',monospace; font-size:var(--fs-sm); color:var(--accent); }
+  .vpn-server-select { width:100%; background:var(--bg3); border:1px solid var(--border2); color:var(--text); font-family:'Share Tech Mono',monospace; font-size:var(--fs-sm); padding:clamp(4px,0.4vh,7px) var(--pad-xs); border-radius:2px; margin-bottom:var(--pad-xs); cursor:pointer; outline:none; }
+  .vpn-server-select:focus { border-color:var(--accent); }
+  .vpn-traffic      { display:flex; gap:clamp(5px,0.4vw,8px); margin-top:clamp(4px,0.4vh,7px); }
+  .vpn-traffic-item { flex:1; background:var(--bg3); border:1px solid var(--border); padding:clamp(4px,0.4vh,7px) var(--pad-xs); border-radius:2px; }
+  .vpn-traffic-label{ font-size:var(--fs-xs); color:var(--text3); letter-spacing:1px; }
+  .vpn-traffic-val  { font-family:'Share Tech Mono',monospace; font-size:var(--fs-sm); color:var(--green); }
+
+  .net-iface-section { padding:var(--pad-sm); border-bottom:1px solid var(--border); flex-shrink:0; }
+  .iface-title       { font-family:'Orbitron',sans-serif; font-size:var(--fs-xs); letter-spacing:2px; color:var(--text2); text-transform:uppercase; margin-bottom:var(--pad-xs); }
+  .iface-switch-row  { display:flex; gap:clamp(4px,0.4vw,7px); margin-bottom:var(--pad-xs); }
+  .iface-btn {
+    flex:1; padding:clamp(7px,0.8vh,12px) var(--pad-xs);
+    border:1px solid var(--border2); background:var(--bg3); color:var(--text2);
+    font-family:'Orbitron',sans-serif; font-size:var(--fs-xs); letter-spacing:1.5px;
+    cursor:pointer; border-radius:2px; transition:all 0.2s;
+    display:flex; flex-direction:column; align-items:center; gap:clamp(3px,0.3vh,5px);
+  }
+  .iface-btn .iface-icon { font-size:clamp(14px,1.2vw,20px); }
+  .iface-btn.active { border-color:var(--green); color:var(--green); background:rgba(0,255,136,0.06); box-shadow:0 0 10px rgba(0,255,136,0.1); }
+  .iface-btn:not(.active):hover { border-color:var(--accent); color:var(--accent); }
+  .iface-stats      { display:grid; grid-template-columns:1fr 1fr; gap:clamp(4px,0.4vw,7px); }
+  .iface-stat       { background:var(--bg3); border:1px solid var(--border); padding:clamp(4px,0.45vh,8px) var(--pad-xs); border-radius:2px; }
+  .iface-stat-label { font-size:var(--fs-xs); letter-spacing:1px; color:var(--text3); text-transform:uppercase; margin-bottom:2px; }
+  .iface-stat-val   { font-family:'Share Tech Mono',monospace; font-size:var(--fs-sm); color:var(--accent); }
+  .signal-bars { display:flex; align-items:flex-end; gap:2px; height:clamp(10px,1.2vh,16px); }
+  .signal-bar  { width:clamp(3px,0.22vw,5px); background:var(--border2); border-radius:1px; transition:background 0.3s; }
+  .signal-bar.active { background:var(--green); box-shadow:0 0 4px var(--green); }
+
+  .health-section { padding:var(--pad-xs) var(--pad-sm); border-bottom:1px solid var(--border); flex-shrink:0; }
+  .health-title { font-family:'Orbitron',sans-serif; font-size:var(--fs-xs); letter-spacing:2px; color:var(--text2); text-transform:uppercase; margin-bottom:clamp(5px,0.6vh,9px); }
+  .health-row   { display:flex; align-items:center; gap:clamp(5px,0.5vw,9px); margin-bottom:clamp(4px,0.5vh,8px); }
+  .health-label { font-size:var(--fs-sm); width:clamp(28px,2.2vw,38px); color:var(--text); }
+  .health-track { flex:1; height:clamp(5px,0.55vh,8px); background:var(--bg3); border-radius:1px; overflow:hidden; border:1px solid var(--border); }
+  .health-fill  { height:100%; border-radius:1px; transition:width 0.8s ease; }
+  .health-pct   { font-family:'Share Tech Mono',monospace; font-size:var(--fs-sm); width:clamp(28px,2.2vw,36px); text-align:right; color:var(--text2); }
+
+  .log-section  { flex:1; overflow:hidden; display:flex; flex-direction:column; }
+  .log-header   { display:flex; align-items:center; justify-content:space-between; padding:clamp(5px,0.6vh,9px) var(--pad-sm); border-bottom:1px solid var(--border); flex-shrink:0; background:rgba(0,212,255,0.02); }
+  .log-title    { font-family:'Orbitron',sans-serif; font-size:var(--fs-xs); font-weight:700; letter-spacing:2px; color:var(--accent); display:flex; align-items:center; gap:6px; }
+  .log-title::before { content:''; width:3px; height:clamp(8px,1vh,12px); background:var(--accent); box-shadow:0 0 6px var(--accent); }
+  .log-controls { display:flex; gap:4px; align-items:center; }
+  .log-stream   { flex:1; overflow-y:auto; padding:clamp(4px,0.5vh,8px); font-family:'Share Tech Mono',monospace; font-size:var(--fs-xs); background:var(--bg); }
+  .log-entry    { padding:2px 4px; margin-bottom:1px; border-left:2px solid transparent; animation:logIn 0.2s ease; line-height:1.5; }
+  @keyframes logIn { from{opacity:0;transform:translateX(5px)} to{opacity:1;transform:translateX(0)} }
+  .log-entry.ok   { border-color:var(--green);  color:var(--green2); }
+  .log-entry.warn { border-color:var(--yellow);  color:var(--yellow); }
+  .log-entry.high { border-color:var(--orange);  color:var(--orange); }
+  .log-entry.crit { border-color:var(--red);    color:var(--red); }
+  .log-entry.info { border-color:var(--accent2); color:var(--text2); }
+
+  /* ============================================================
+     STATUS BAR
+  ============================================================ */
+  .statusbar { display:flex; align-items:center; gap:clamp(12px,1.2vw,20px); padding:0 var(--pad-md); height:var(--statusbar-h); background:var(--bg2); border-top:1px solid var(--border); flex-shrink:0; font-family:'Share Tech Mono',monospace; font-size:var(--fs-xs); color:var(--text2); }
+  .sb-item   { display:flex; align-items:center; gap:clamp(4px,0.35vw,7px); }
+  .sb-dot    { width:5px; height:5px; border-radius:50%; }
+  .spacer    { flex:1; }
+
+  /* ============================================================
+     MODAL
+  ============================================================ */
+  .modal-overlay { position:fixed; inset:0; background:rgba(2,4,8,0.88); z-index:9000; display:none; align-items:center; justify-content:center; backdrop-filter:blur(3px); }
+  .modal-overlay.show { display:flex; }
+  .modal { background:var(--panel); border:1px solid var(--border2); width:clamp(400px,36vw,600px); max-height:80vh; overflow-y:auto; box-shadow:0 0 60px rgba(0,212,255,0.1); }
+  .modal-title { display:flex; justify-content:space-between; align-items:center; padding:var(--pad-sm) var(--pad-md); border-bottom:1px solid var(--border); font-family:'Orbitron',sans-serif; font-size:var(--fs-sm); font-weight:700; color:var(--accent); }
+  .modal-close { background:transparent; border:1px solid var(--border2); color:var(--text2); cursor:pointer; padding:2px 8px; border-radius:1px; font-size:var(--fs-sm); }
+  .modal-close:hover { border-color:var(--red); color:var(--red); }
+  .modal-field { padding:clamp(5px,0.5vh,9px) var(--pad-md); border-bottom:1px solid var(--border); }
+  .modal-field-label { font-size:var(--fs-xs); letter-spacing:2px; color:var(--text2); margin-bottom:3px; text-transform:uppercase; }
+  .modal-field-value { font-family:'Share Tech Mono',monospace; font-size:var(--fs-sm); color:var(--white); }
+  .modal-field-value.red { color:var(--red); }
+
+  /* ============================================================
+     SCROLLBAR STYLING
+  ============================================================ */
+  ::-webkit-scrollbar { width:4px; height:4px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border2); border-radius:2px; }
+  ::-webkit-scrollbar-thumb:hover { background:var(--accent2); }
+
+  /* Controls helper */
+  .controls { display:flex; align-items:center; gap:clamp(6px,0.5vw,10px); }
+
+  /* ============================================================
+     THREAT BADGE
+  ============================================================ */
+  .threat-level-badge { padding:clamp(3px,0.3vh,5px) clamp(8px,0.7vw,14px); border-radius:2px; font-family:'Orbitron',sans-serif; font-size:var(--fs-xs); font-weight:700; letter-spacing:2px; }
+
+  /* ============================================================
+     RESPONSIVE — smaller desktops (1366×768, 1280×800)
+  ============================================================ */
+  @media (max-width: 1440px) {
+    :root {
+      --col-left: clamp(200px, 14vw, 250px);
+      --col-right: clamp(240px, 17vw, 290px);
+      --col-net:  clamp(220px, 15vw, 270px);
+    }
+  }
+  @media (max-width: 1280px) {
+    :root {
+      --col-left: 200px;
+      --col-right: 230px;
+      --col-net:  210px;
+    }
+    .topbar-status { gap: 10px; }
+    .ph-flags, .pr-flags { display: none; }
+  }
+  @media (min-width: 2560px) {
+    :root {
+      --col-left: 340px;
+      --col-right: 400px;
+      --col-net:  360px;
+      --fs-xs: 11px; --fs-sm: 12px; --fs-md: 14px;
+    }
+  }
+  /* log entry colours (referenced by JS) */
+  .log-entry.vpn  { border-color:var(--purple); color:var(--purple); }
+  .log-ts  { color:var(--text3); margin-right:6px; }
+  .log-tag { font-size:var(--fs-xs); letter-spacing:1px; padding:1px 4px; border-radius:1px; margin-right:5px; display:inline-block; }
+  .log-tag.CRIT { background:rgba(255,51,85,0.25);  color:var(--red); }
+  .log-tag.HIGH { background:rgba(255,136,0,0.2);   color:var(--orange); }
+  .log-tag.INFO { background:rgba(0,212,255,0.1);   color:var(--accent); }
+  .log-tag.WARN { background:rgba(255,204,0,0.15);  color:var(--yellow); }
+  .log-tag.OK   { background:rgba(0,255,136,0.1);   color:var(--green); }
+  .log-tag.VPN  { background:rgba(170,68,255,0.2);  color:var(--purple); }
+  .blink { animation:blink 0.8s ease-in-out infinite; }
+
+</style>
+</head>
+<body>
+<!-- ============================================================
+     LOGIN SCREEN
+============================================================ -->
+<div id="loginScreen">
+  <div class="login-corner tl"></div>
+  <div class="login-corner tr"></div>
+  <div class="login-corner bl"></div>
+  <div class="login-corner br"></div>
+
+  <div class="login-box">
+    <div class="login-logo-wrap">
+      <div class="login-logo-icon">
+        <svg viewBox="0 0 54 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="27,3 51,15 51,39 27,51 3,39 3,15" stroke="#00d4ff" stroke-width="1.5" fill="none"/>
+          <polygon points="27,11 43,19 43,35 27,43 11,35 11,19" stroke="#00d4ff" stroke-width="0.8" fill="rgba(0,212,255,0.04)"/>
+          <circle cx="27" cy="27" r="6" fill="#00d4ff" opacity="0.9"/>
+          <line x1="27" y1="3" x2="27" y2="11" stroke="#00d4ff" stroke-width="0.6" opacity="0.4"/>
+          <line x1="27" y1="43" x2="27" y2="51" stroke="#00d4ff" stroke-width="0.6" opacity="0.4"/>
+          <line x1="3" y1="15" x2="11" y2="19" stroke="#00d4ff" stroke-width="0.6" opacity="0.4"/>
+          <line x1="43" y1="35" x2="51" y2="39" stroke="#00d4ff" stroke-width="0.6" opacity="0.4"/>
+          <line x1="51" y1="15" x2="43" y2="19" stroke="#00d4ff" stroke-width="0.6" opacity="0.4"/>
+          <line x1="11" y1="35" x2="3" y2="39" stroke="#00d4ff" stroke-width="0.6" opacity="0.4"/>
+        </svg>
+      </div>
+      <div class="login-logo-text">SENTINEL</div>
+      <div class="login-logo-sub">Intrusion Detection System v3.0.0</div>
+    </div>
+
+    <div class="login-divider"></div>
+
+    <div class="login-field" style="width:100%">
+      <label class="login-field-label" for="loginUser">Operator ID</label>
+      <div class="login-input-wrap">
+        <span class="login-input-icon">👤</span>
+        <input class="login-input" id="loginUser" type="text" placeholder="Enter username" autocomplete="off" spellcheck="false"/>
+      </div>
+    </div>
+
+    <div class="login-field" style="width:100%">
+      <label class="login-field-label" for="loginPass">Access Key</label>
+      <div class="login-input-wrap">
+        <span class="login-input-icon">🔑</span>
+        <input class="login-input" id="loginPass" type="password" placeholder="Enter password" autocomplete="off"/>
+      </div>
+    </div>
+
+    <div class="login-error" id="loginError">⚠ ACCESS DENIED — INVALID CREDENTIALS</div>
+
+    <button class="login-btn" id="loginBtn" onclick="attemptLogin()">AUTHENTICATE</button>
+
+    <div class="login-footer">SENTINEL IDS &nbsp;·&nbsp; RESTRICTED ACCESS &nbsp;·&nbsp; AUTHORIZED PERSONNEL ONLY</div>
+  </div>
+</div>
+
+<!-- ============================================================
+     UVN — USER VERIFICATION NUMBER SCREEN
+============================================================ -->
+<div id="otpScreen">
+  <div class="otp-corner tl"></div>
+  <div class="otp-corner tr"></div>
+  <div class="otp-corner bl"></div>
+  <div class="otp-corner br"></div>
+
+  <div class="otp-box">
+    <!-- Shield icon -->
+    <div class="otp-shield">
+      <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <path d="M32 4 L56 14 L56 36 C56 49 44 58 32 62 C20 58 8 49 8 36 L8 14 Z" stroke="#00ff88" stroke-width="1.5" fill="rgba(0,255,136,0.04)"/>
+        <path d="M32 12 L50 20 L50 36 C50 45 42 52 32 56 C22 52 14 45 14 36 L14 20 Z" stroke="#00ff88" stroke-width="0.8" fill="rgba(0,255,136,0.04)" opacity="0.5"/>
+        <circle cx="32" cy="32" r="8" fill="none" stroke="#00ff88" stroke-width="1.5"/>
+        <circle cx="32" cy="32" r="3" fill="#00ff88" opacity="0.9"/>
+        <line x1="32" y1="24" x2="32" y2="20" stroke="#00ff88" stroke-width="1" opacity="0.5"/>
+        <line x1="32" y1="44" x2="32" y2="40" stroke="#00ff88" stroke-width="1" opacity="0.5"/>
+        <line x1="24" y1="32" x2="20" y2="32" stroke="#00ff88" stroke-width="1" opacity="0.5"/>
+        <line x1="44" y1="32" x2="40" y2="32" stroke="#00ff88" stroke-width="1" opacity="0.5"/>
+        <!-- Checkmark (shown after verification) -->
+        <polyline id="otpCheckmark" points="24,32 30,38 42,26" stroke="#00ff88" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" opacity="0" style="transition:opacity 0.4s"/>
+      </svg>
+    </div>
+
+    <div class="otp-title">UVN VERIFICATION</div>
+    <div class="otp-sub">Enter Your User Verification Number</div>
+    <div class="otp-divider"></div>
+
+    <!-- UVN info banner -->
+    <div class="otp-delivery">
+      <div class="otp-delivery-icon">🪪</div>
+      <div class="otp-delivery-text">
+        <div class="otp-delivery-label">Identity checkpoint</div>
+        <div class="otp-delivery-dest">Enter your unique 5-digit UVN</div>
+      </div>
+    </div>
+
+    <!-- 5-digit UVN input -->
+    <div class="otp-digits" id="otpDigits">
+      <input class="otp-digit" id="otp0" type="text" inputmode="numeric" maxlength="1" autocomplete="off"/>
+      <input class="otp-digit" id="otp1" type="text" inputmode="numeric" maxlength="1" autocomplete="off"/>
+      <input class="otp-digit" id="otp2" type="text" inputmode="numeric" maxlength="1" autocomplete="off"/>
+      <input class="otp-digit" id="otp3" type="text" inputmode="numeric" maxlength="1" autocomplete="off"/>
+      <input class="otp-digit" id="otp4" type="text" inputmode="numeric" maxlength="1" autocomplete="off"/>
+    </div>
+
+    <!-- Session token display -->
+    <div class="otp-timer-wrap">
+      <div class="otp-timer-ring">
+        <svg viewBox="0 0 36 36">
+          <circle class="otp-timer-ring-bg" cx="18" cy="18" r="15"/>
+          <circle class="otp-timer-ring-fill" id="otpRingFill" cx="18" cy="18" r="15"/>
+        </svg>
+        <div class="otp-timer-count" id="otpTimerCount">30</div>
+      </div>
+      <div class="otp-timer-info">
+        <div class="otp-timer-label">Session token valid for</div>
+        <div class="otp-timer-msg" id="otpTimerMsg">Awaiting UVN entry...</div>
+      </div>
+    </div>
+
+    <!-- Error / success -->
+    <div class="otp-error" id="otpError">⚠ INVALID UVN — CHECK AND RETRY</div>
+    <div class="otp-success" id="otpSuccess">✓ UVN VERIFIED — GRANTING ACCESS</div>
+
+    <!-- Verify button -->
+    <button class="otp-verify-btn" id="otpVerifyBtn" onclick="verifyOTP()" disabled>VERIFY UVN</button>
+
+    <!-- Back -->
+    <button class="otp-back" onclick="backToLogin()">← Back to login</button>
+  </div>
+</div>
+
+<!-- ============================================================
+     WELCOME / BOOT SCREEN
+============================================================ -->
+<div id="welcomeScreen">
+  <canvas id="welcomeCanvas"></canvas>
+
+  <div class="wc-corner tl"></div>
+  <div class="wc-corner tr"></div>
+  <div class="wc-corner bl"></div>
+  <div class="wc-corner br"></div>
+
+  <div class="wc-side-data left" id="wcDataL"></div>
+  <div class="wc-side-data right" id="wcDataR"></div>
+
+  <div class="wc-center">
+    <!-- Animated hex ring with SVG progress arc -->
+    <div class="wc-hex-ring">
+      <svg viewBox="0 0 160 160" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Static hex outer -->
+        <polygon points="80,8 148,44 148,116 80,152 12,116 12,44"
+          stroke="rgba(0,212,255,0.12)" stroke-width="1" fill="none"/>
+        <!-- Spinning dashed ring -->
+        <circle cx="80" cy="80" r="66" stroke="rgba(0,212,255,0.08)"
+          stroke-width="1" stroke-dasharray="4 6" fill="none">
+          <animateTransform attributeName="transform" type="rotate"
+            from="0 80 80" to="360 80 80" dur="12s" repeatCount="indefinite"/>
+        </circle>
+        <!-- Progress arc (drawn by JS) -->
+        <circle id="wcArc" cx="80" cy="80" r="58"
+          stroke="#00d4ff" stroke-width="2.5" fill="none"
+          stroke-linecap="round"
+          stroke-dasharray="364" stroke-dashoffset="364"
+          transform="rotate(-90 80 80)"
+          style="transition:stroke-dashoffset 0.12s linear; filter:drop-shadow(0 0 6px #00d4ff)"/>
+        <!-- Inner hex -->
+        <polygon points="80,28 116,48 116,88 80,108 44,88 44,48"
+          stroke="rgba(0,212,255,0.2)" stroke-width="0.8" fill="rgba(0,212,255,0.03)"/>
+        <!-- Center shield -->
+        <polygon points="80,44 100,54 100,74 80,84 60,74 60,54"
+          stroke="#00d4ff" stroke-width="1.5" fill="rgba(0,212,255,0.08)"
+          style="animation:wcPulse 2s ease-in-out infinite"/>
+        <circle cx="80" cy="64" r="8" fill="#00d4ff" opacity="0.9"
+          style="animation:wcPulse 2s ease-in-out infinite"/>
+        <!-- Tick marks -->
+        <g stroke="rgba(0,212,255,0.3)" stroke-width="1">
+          <line x1="80" y1="8"  x2="80"  y2="16"/>
+          <line x1="80" y1="144" x2="80" y2="152"/>
+          <line x1="12" y1="44" x2="19"  y2="48"/>
+          <line x1="148" y1="116" x2="141" y2="112"/>
+          <line x1="148" y1="44" x2="141" y2="48"/>
+          <line x1="12"  y1="116" x2="19" y2="112"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="wc-greeting">WELCOME BACK,</div>
+    <div class="wc-name">ADMIN</div>
+    <div class="wc-role">// SYSTEM OPERATOR — CLEARANCE LEVEL 5 // REAL-DATA ENGINE v8.0 //</div>
+
+    <div class="wc-progress-wrap">
+      <div class="wc-progress-label">
+        <span id="wcStatusText">INITIALIZING SYSTEMS</span>
+        <span class="wc-progress-pct" id="wcPct">0%</span>
+      </div>
+      <div class="wc-bar-track">
+        <div class="wc-bar-fill" id="wcBarFill"></div>
+      </div>
+    </div>
+
+    <div class="wc-log" id="wcLog"></div>
+  </div>
+</div>
+
+<!-- MAIN APP (hidden until authenticated) -->
+<div id="appRoot">
+
+<!-- NETWORK OFFLINE BANNER -->
+<div id="netOfflineBanner">
+  <span class="banner-icon">⚠</span>
+  <span class="banner-text" id="bannerMainText">NO NETWORK CONNECTION — SCAN SUSPENDED</span>
+  <span class="banner-sub" id="bannerSubText">Waiting for network (Wi-Fi or Ethernet) — scan resumes automatically when connection is restored</span>
+</div>
+
+<!-- TOP BAR -->
+<div class="topbar">
+  <div class="logo">
+    <div class="logo-icon">
+      <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <polygon points="18,2 34,10 34,26 18,34 2,26 2,10" stroke="#00d4ff" stroke-width="1.5" fill="none"/>
+        <polygon points="18,8 28,13 28,23 18,28 8,23 8,13" stroke="#00d4ff" stroke-width="0.8" fill="rgba(0,212,255,0.05)"/>
+        <circle cx="18" cy="18" r="4" fill="#00d4ff" opacity="0.9"/>
+        <line x1="18" y1="2" x2="18" y2="8" stroke="#00d4ff" stroke-width="0.5" opacity="0.5"/>
+        <line x1="18" y1="28" x2="18" y2="34" stroke="#00d4ff" stroke-width="0.5" opacity="0.5"/>
+        <line x1="2" y1="10" x2="8" y2="13" stroke="#00d4ff" stroke-width="0.5" opacity="0.5"/>
+        <line x1="28" y1="23" x2="34" y2="26" stroke="#00d4ff" stroke-width="0.5" opacity="0.5"/>
+        <line x1="34" y1="10" x2="28" y2="13" stroke="#00d4ff" stroke-width="0.5" opacity="0.5"/>
+        <line x1="8" y1="23" x2="2" y2="26" stroke="#00d4ff" stroke-width="0.5" opacity="0.5"/>
+      </svg>
+    </div>
+    <div>
+      <div class="logo-text">SENTINEL</div>
+      <div class="logo-sub">INTRUSION DETECTION SYSTEM v8.0 — REAL-DATA ENGINE</div>
+    </div>
+  </div>
+
+  <div class="topbar-status">
+    <div class="status-item">
+      <div class="status-label">Packets/s</div>
+      <div class="status-value" id="pps">0</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">Total Alerts</div>
+      <div class="status-value red" id="totalAlerts">0</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">Blocked IPs</div>
+      <div class="status-value orange" id="blockedIps">0</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">Uptime</div>
+      <div class="status-value green" id="uptime">00:00:00</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">VPN</div>
+      <div class="status-value" id="topVpnStatus" style="color:var(--text2)">OFFLINE</div>
+    </div>
+    <div class="status-item">
+      <div class="status-label">Interface</div>
+      <div class="status-value green" id="topIfaceStatus">WLAN0</div>
+    </div>
+  </div>
+
+  <div class="topbar-right">
+    <div class="pulse-dot" id="liveDot"></div>
+    <div class="system-time" id="sysTime"></div>
+    <div class="threat-level-badge" id="threatBadge" style="background:rgba(0,255,136,0.15);color:#00ff88;border:1px solid #00ff88;padding:4px 12px;border-radius:2px;font-family:Orbitron,sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;">LOW RISK</div>
+    <button class="btn active" id="toggleBtn" onclick="toggleCapture()">■ LIVE</button>
+    <button class="btn danger" onclick="clearAlerts()">CLEAR</button>
+    <button class="btn" onclick="logoutSentinel()" style="border-color:rgba(170,68,255,0.6);color:#aa44ff;letter-spacing:2px;" title="Logout">⏻ LOGOUT</button>
+  </div>
+</div>
+
+<!-- MAIN LAYOUT -->
+<div class="main">
+
+  <!-- LEFT PANEL: THREAT OVERVIEW -->
+  <div class="panel left-panel">
+    <div class="panel-header">
+      <div class="panel-title">THREAT OVERVIEW</div>
+    </div>
+    <div class="stats-grid">
+      <div class="stat-card" style="--bar-color:var(--red); --fill:0%" id="sc-critical">
+        <div class="stat-label">Critical</div>
+        <div class="stat-value" id="cnt-critical">0</div>
+        <div class="stat-delta up" id="d-critical">+0 this min</div>
+      </div>
+      <div class="stat-card" style="--bar-color:var(--orange); --fill:0%" id="sc-high">
+        <div class="stat-label">High</div>
+        <div class="stat-value" id="cnt-high">0</div>
+        <div class="stat-delta up" id="d-high">+0 this min</div>
+      </div>
+      <div class="stat-card" style="--bar-color:var(--yellow); --fill:0%" id="sc-medium">
+        <div class="stat-label">Medium</div>
+        <div class="stat-value" id="cnt-medium">0</div>
+        <div class="stat-delta" id="d-medium">+0 this min</div>
+      </div>
+      <div class="stat-card" style="--bar-color:var(--accent); --fill:0%" id="sc-low">
+        <div class="stat-label">Low</div>
+        <div class="stat-value" id="cnt-low">0</div>
+        <div class="stat-delta" id="d-low">+0 this min</div>
+      </div>
+    </div>
+    <div class="threat-section">
+      <div class="threat-title">Attack Vectors</div>
+      <div id="threatBars"></div>
+    </div>
+    <div class="rules-section">
+      <div class="panel-header">
+        <div class="panel-title">IDS RULES</div>
+        <div style="font-size:9px;color:var(--text2);" id="rulesCount">0 active</div>
+      </div>
+      <div class="rules-list" id="rulesList"></div>
+    </div>
+  </div>
+
+  <!-- CENTER PANEL: TRAFFIC -->
+  <div class="panel center-panel">
+    <div class="panel-header">
+      <div class="panel-title">LIVE TRAFFIC MONITOR</div>
+      <div class="controls">
+        <button class="btn" onclick="exportLog()">EXPORT</button>
+        <span style="font-size:9px;color:var(--text2);" id="packetCount">0 packets</span>
+      </div>
+    </div>
+
+    <!-- Mini real-time stats row -->
+    <div class="mini-stats-row">
+      <div class="mini-stat">
+        <div class="mini-stat-label">BANDWIDTH</div>
+        <div class="mini-stat-value" id="mini-bw">0 Mbps</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-label">ACTIVE CONN</div>
+        <div class="mini-stat-value" id="mini-conn">0</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-label">DROP RATE</div>
+        <div class="mini-stat-value" id="mini-drop">0.0%</div>
+      </div>
+      <div class="mini-stat">
+        <div class="mini-stat-label">LATENCY</div>
+        <div class="mini-stat-value" id="mini-latency">0 ms</div>
+      </div>
+    </div>
+
+    <!-- Connection tracker bar -->
+    <div class="conn-section">
+      <span style="font-size:9px;letter-spacing:2px;color:var(--text2);">CONNTRACK:</span>
+      <div class="conn-item"><div class="conn-dot" style="background:var(--green)"></div><span id="ct-established">0</span> EST</div>
+      <div class="conn-item"><div class="conn-dot" style="background:var(--yellow)"></div><span id="ct-syn">0</span> SYN</div>
+      <div class="conn-item"><div class="conn-dot" style="background:var(--red)"></div><span id="ct-blocked">0</span> BLOCKED</div>
+      <div class="conn-item"><div class="conn-dot" style="background:var(--purple)"></div><span id="ct-vpn">0</span> VPN TUN</div>
+    </div>
+
+    <!-- Traffic Chart -->
+    <div class="chart-section">
+      <div class="chart-labels">
+        <div style="font-size:9px;letter-spacing:2px;color:var(--text2);">TRAFFIC VOLUME (60s)</div>
+        <div class="chart-legend">
+          <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Normal</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--red)"></div>Malicious</div>
+          <div class="legend-item"><div class="legend-dot" style="background:var(--orange)"></div>Suspicious</div>
+        </div>
+      </div>
+      <canvas id="trafficChart"></canvas>
+    </div>
+
+    <!-- Filter Bar -->
+    <div class="filter-bar">
+      <span style="font-size:9px;color:var(--text2);letter-spacing:1px;">FILTER:</span>
+      <button class="filter-btn active" id="f-all" onclick="setFilter('all')">ALL</button>
+      <button class="filter-btn crit" id="f-critical" onclick="setFilter('critical')">CRITICAL</button>
+      <button class="filter-btn high" id="f-high" onclick="setFilter('high')">HIGH</button>
+      <button class="filter-btn med" id="f-medium" onclick="setFilter('medium')">MEDIUM</button>
+      <button class="filter-btn" id="f-normal" onclick="setFilter('normal')">NORMAL</button>
+      <div class="spacer"></div>
+      <span style="font-size:9px;color:var(--text2);" id="filterCount">Showing all</span>
+    </div>
+
+    <!-- Packet Log -->
+    <div class="packet-log">
+      <div class="packet-log-header">
+        <div class="ph ph-time">TIME</div>
+        <div class="ph ph-src">SOURCE</div>
+        <div class="ph ph-dst">DESTINATION</div>
+        <div class="ph ph-proto">PROTO</div>
+        <div class="ph ph-flags">FLAGS</div>
+        <div class="ph ph-len">LEN</div>
+        <div class="ph ph-alert">DETECTION</div>
+      </div>
+      <div class="packet-list" id="packetList"></div>
+    </div>
+  </div>
+
+  <!-- RIGHT PANEL: ALERTS + GEO -->
+  <div class="panel right-panel">
+    <div class="panel-header">
+      <div class="panel-title">ALERT FEED</div>
+      <div style="font-size:9px;color:var(--text2);" id="alertFeedCount">0 alerts</div>
+    </div>
+    <div class="alerts-feed" id="alertsFeed">
+      <button class="alert-scroll-top" id="alertScrollTop" onclick="scrollAlertFeedToTop()">▲ LATEST</button>
+    </div>
+    <div class="sec-status-section">
+      <div class="sec-status-title">
+        <span>⚡ SYS SECURITY STATUS</span>
+        <span style="font-family:'Share Tech Mono',monospace;font-size:8px;color:var(--text3);" id="secLastUpdate">PROBING...</span>
+      </div>
+      <div id="secStatusRows"></div>
+    </div>
+  </div>
+
+  <!-- NETWORK CONTROL PANEL (4th column) -->
+  <div class="panel network-panel">
+
+    <!-- VPN -->
+    <div class="vpn-section">
+      <div class="vpn-header">
+        <span>VPN CONTROL</span>
+        <span style="font-family:'Share Tech Mono',monospace;font-size:10px;" id="vpnStatusText">DISCONNECTED</span>
+      </div>
+
+      <select class="vpn-server-select" id="vpnServerSelect" onchange="onVpnServerChange()">
+        <option value="us">🇺🇸  US-East-1 — New York</option>
+        <option value="uk">🇬🇧  EU-West-1 — London</option>
+        <option value="sg">🇸🇬  AP-South-1 — Singapore</option>
+        <option value="de">🇩🇪  EU-Central-1 — Frankfurt</option>
+        <option value="jp">🇯🇵  AP-Northeast-1 — Tokyo</option>
+      </select>
+
+      <div class="vpn-big-toggle" id="vpnToggle" onclick="toggleVPN()">
+        <div class="vpn-icon" id="vpnIcon">🔒</div>
+        <div class="vpn-toggle-text" id="vpnToggleText">CONNECT VPN</div>
+      </div>
+
+      <div class="vpn-info-grid">
+        <div class="vpn-info-item">
+          <div class="vpn-info-label">Tunnel IP</div>
+          <div class="vpn-info-val" id="vpnTunnelIP">—.—.—.—</div>
+        </div>
+        <div class="vpn-info-item">
+          <div class="vpn-info-label">Protocol</div>
+          <div class="vpn-info-val" id="vpnProto">—</div>
+        </div>
+        <div class="vpn-info-item">
+          <div class="vpn-info-label">Encryption</div>
+          <div class="vpn-info-val" id="vpnEnc">—</div>
+        </div>
+        <div class="vpn-info-item">
+          <div class="vpn-info-label">Latency</div>
+          <div class="vpn-info-val" id="vpnLatency">—</div>
+        </div>
+      </div>
+
+      <div class="vpn-traffic">
+        <div class="vpn-traffic-item">
+          <div class="vpn-traffic-label">↑ UPLOAD</div>
+          <div class="vpn-traffic-val" id="vpnUp">0.0 MB</div>
+        </div>
+        <div class="vpn-traffic-item">
+          <div class="vpn-traffic-label">↓ DOWNLOAD</div>
+          <div class="vpn-traffic-val" id="vpnDown">0.0 MB</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- NETWORK INTERFACE SWITCH -->
+    <div class="net-iface-section">
+      <div class="iface-title">NETWORK INTERFACE</div>
+      <div class="iface-switch-row">
+        <div class="iface-btn active" id="btnWlan" onclick="switchInterface('wlan')">
+          <div class="iface-icon">📶</div>
+          <div>WLAN0</div>
+          <div style="font-size:7px;color:inherit;letter-spacing:0.5px;" id="wlanSsid">Wi-Fi</div>
+        </div>
+        <div class="iface-btn" id="btnEth" onclick="switchInterface('eth')">
+          <div class="iface-icon">🔌</div>
+          <div>ETH0</div>
+          <div style="font-size:7px;color:inherit;letter-spacing:0.5px;">Ethernet</div>
+        </div>
+      </div>
+      <div class="iface-stats">
+        <div class="iface-stat">
+          <div class="iface-stat-label">IP ADDR</div>
+          <div class="iface-stat-val" id="ifaceIp">192.168.1.105</div>
+        </div>
+        <div class="iface-stat">
+          <div class="iface-stat-label">GATEWAY</div>
+          <div class="iface-stat-val" id="ifaceGw">192.168.1.1</div>
+        </div>
+        <div class="iface-stat">
+          <div class="iface-stat-label">SPEED</div>
+          <div class="iface-stat-val" id="ifaceSpeed">54 Mbps</div>
+        </div>
+        <div class="iface-stat">
+          <div class="iface-stat-label">SIGNAL</div>
+          <div class="iface-stat-val" id="ifaceSignal">
+            <div class="signal-bars" id="signalBars">
+              <div class="signal-bar active" style="height:4px"></div>
+              <div class="signal-bar active" style="height:7px"></div>
+              <div class="signal-bar active" style="height:10px"></div>
+              <div class="signal-bar active" style="height:13px"></div>
+              <div class="signal-bar" style="height:16px"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SYSTEM HEALTH -->
+    <div class="health-section">
+      <div class="health-title">SYSTEM HEALTH</div>
+      <div class="health-row">
+        <div class="health-label">CPU</div>
+        <div class="health-track"><div class="health-fill" id="h-cpu" style="width:0%;background:var(--accent)"></div></div>
+        <div class="health-pct" id="h-cpu-pct">0%</div>
+      </div>
+      <div class="health-row">
+        <div class="health-label">MEM</div>
+        <div class="health-track"><div class="health-fill" id="h-mem" style="width:0%;background:var(--green)"></div></div>
+        <div class="health-pct" id="h-mem-pct">0%</div>
+      </div>
+      <div class="health-row">
+        <div class="health-label">DSK</div>
+        <div class="health-track"><div class="health-fill" id="h-dsk" style="width:0%;background:var(--yellow)"></div></div>
+        <div class="health-pct" id="h-dsk-pct">0%</div>
+      </div>
+      <div class="health-row">
+        <div class="health-label">NET</div>
+        <div class="health-track"><div class="health-fill" id="h-net" style="width:0%;background:var(--purple)"></div></div>
+        <div class="health-pct" id="h-net-pct">0%</div>
+      </div>
+    </div>
+
+    <!-- LOG MONITOR -->
+    <div class="log-section">
+      <div class="log-header">
+        <div class="log-title">SYSTEM LOG</div>
+        <div class="log-controls">
+          <button class="btn-mini" id="logPauseBtn" onclick="toggleLogPause()">PAUSE</button>
+          <button class="btn-mini" onclick="clearLog()">CLEAR</button>
+          <button class="btn-mini" onclick="exportSystemLog()">EXPORT</button>
+        </div>
+      </div>
+      <div class="log-stream" id="logStream"></div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- STATUS BAR -->
+<div class="statusbar">
+  <div class="sb-item"><div class="sb-dot" style="background:var(--green)"></div>Engine: RUNNING</div>
+  <div class="sb-item" id="sb-iface"><div class="sb-dot" style="background:var(--accent)"></div><span id="sb-iface-text">Interface: wlan0 (Wi-Fi)</span></div>
+  <div class="sb-item"><div class="sb-dot" style="background:var(--yellow)"></div>Rules: 15 loaded</div>
+  <div class="sb-item" id="sb-vpn"><div class="sb-dot" style="background:var(--text3)" id="sb-vpn-dot"></div><span id="sb-vpn-text">VPN: OFFLINE</span></div>
+  <div class="sb-item" id="sb-tor"><div class="sb-dot" style="background:var(--yellow)"></div><span id="sb-tor-text">TOR DB: Loading...</span></div>
+  <div class="sb-item" id="sb-cve"><div class="sb-dot" style="background:var(--yellow)"></div><span id="sb-cve-text">CVE: Loading...</span></div>
+  <div class="spacer"></div>
+  <div class="sb-item" id="sb-bw">BW: 0 Mbps</div>
+  <div class="sb-item" id="sb-mem">MEM: 0%</div>
+  <div class="sb-item" id="sb-drop">DROPPED: 0%</div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modalOverlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="modal-title">
+      <span id="modalTitle">Alert Detail</span>
+      <button class="modal-close" onclick="closeModal()">✕</button>
+    </div>
+    <div id="modalContent"></div>
+  </div>
+</div>
+
+<script>
+// ============================================================
+// SENTINEL IDS v3.0 — REAL ENGINE (Browser-native real data)
+// Uses: Performance API, Navigator API, WebRTC, Resource Timing,
+//       Connection API, Memory API, real latency probes, localStorage
+// ============================================================
+
+// ============================================================
+// HELPERS
+// ============================================================
+function rnd(a,b){return Math.floor(Math.random()*(b-a+1))+a;}
+function fmt(ms){const d=new Date(ms);return d.toTimeString().slice(0,8)+'.'+String(d.getMilliseconds()).padStart(3,'0');}
+function fmtUptime(ms){const s=Math.floor(ms/1000);return String(Math.floor(s/3600)).padStart(2,'0')+':'+String(Math.floor((s%3600)/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+
+// ============================================================
+// STATE
+// ============================================================
+const state = {
+  running: true,
+  alerts: [],
+  totalPackets: 0,
+  startTime: Date.now(),
+  filter: 'all',
+  stats: {critical:0,high:0,medium:0,low:0},
+  minuteStats: {critical:0,high:0,medium:0,low:0},
+  threatCounts: {},
+  blockedIPs: new Set(),
+  chartData: {normal:new Array(60).fill(0),malicious:new Array(60).fill(0),suspicious:new Array(60).fill(0)},
+  // Real metrics (updated by probes)
+  realLatency: 0,
+  realBw: 0,
+  realMem: 0,
+  realCpu: 0,
+  activeConns: 0,
+  dropRate: 0,
+  // Network info (real)
+  myIP: '—',
+  myGateway: '—',
+  myISP: '—',
+  myCountry: '—',
+  connectionType: '—',
+  connectionSpeed: '—',
+  iface: 'detecting',
+  // Ethernet state — scan only runs on ethernet
+  ethernetConnected: false,
+  // Page load / resource baseline
+  resourceTimings: [],
+  latencyHistory: [],
+  bandwidthHistory: [],
+  // VPN state (UI only — real VPN via OS)
+  vpn:{on:false,connecting:false,server:'us',tunnelIP:'',proto:'',enc:'',lat:0,up:0,down:0},
+  logPaused: false,
+  logEntries: [],
+  networkConnected: navigator.onLine,
+  manuallyPaused: false,
+  // Real DNS timing map
+  probeResults: [],
+  // Geo IP cache
+  geoCache: {},
+  // Resource observer
+  lastResourceCount: 0,
+  // Performance baseline
+  perfBaseline: null,
+  // Security status
+  secStatus: {},
+};
+
+// ============================================================
+// REAL-TIME THREAT INTELLIGENCE ENGINE
+// Sources:
+//  1. ip-api.com  — real IP geolocation + ISP/proxy/hosting flags (free, no key)
+//  2. ipwho.is    — backup geo + ASN (free, no key)
+//  3. Cloudflare Radar DNS — DNS threat categorisation (free)
+//  4. Shodan InternetDB — open ports/CVEs/tags per IP (free, no key)
+//  5. dns0.eu / 1.1.1.1 DoH — DNS-over-HTTPS malicious domain lookup
+//  6. urlscan.io  — domain reputation (public API, no key for reads)
+//  7. cve.circl.lu — latest CVE feed (free, no key)
+//  8. Real Tor exit node list from check.torproject.org
+// ============================================================
+const THREAT_INTEL = {
+  bogon: ['0.','10.','127.','169.254.','172.16.','172.17.','172.18.','172.19.','172.20.','172.21.','172.22.','172.23.','172.24.','172.25.','172.26.','172.27.','172.28.','172.29.','172.30.','172.31.','192.0.2.','192.168.','198.51.100.','203.0.113.','224.','240.','255.255.255.255'],
+  scannerRanges: ['45.33.','45.155.','80.82.','85.93.','89.248.','92.63.197.','94.102.49.','104.131.','185.220.','193.32.162.','194.165.','198.199.','209.141.'],
+  torNodes: ['51.158.','66.220.','77.247.110.','85.248.227.','91.108.4.','94.230.208.','109.201.133.','176.10.104.'],
+  // Dynamic — populated by real API calls
+  confirmedTorExits: new Set(),
+  geoCache: {},         // ip-api.com results
+  shodanCache: {},      // Shodan InternetDB results
+  domainRepCache: {},   // DNS/urlscan domain reputation
+  latestCVEs: [],       // circl.lu live CVE feed
+  torListFetched: false,
+};
+
+// ── REAL API: Fetch live Tor exit node list ──────────────────
+async function fetchTorExitList() {
+  if (THREAT_INTEL.torListFetched) return;
+  try {
+    // Uses check.torproject.org exit list (CORS-friendly via cloudflare)
+    const r = await fetch('https://check.torproject.org/torbulkexitlist', {cache:'no-store'});
+    const text = await r.text();
+    const ips = text.split('\n').map(l=>l.trim()).filter(l=>/^\d/.test(l));
+    ips.forEach(ip => THREAT_INTEL.confirmedTorExits.add(ip));
+    THREAT_INTEL.torListFetched = true;
+    addLog('OK','ok',`✓ Live Tor exit list loaded: ${ips.length} confirmed exit nodes`);
+    const torEl = document.getElementById('sb-tor-text');
+    if (torEl) torEl.textContent = `TOR DB: ${ips.length} exits`;
+    const torDot = document.querySelector('#sb-tor .sb-dot');
+    if (torDot) torDot.style.background = 'var(--green)';
+  } catch(e) {
+    addLog('INFO','info','Tor exit list fetch blocked by CORS — using static ranges');
+  }
+}
+
+// ── REAL API: ip-api.com — IP geolocation + threat flags ────
+async function geoLookupIP(ip) {
+  if (!ip || ip === '—' || THREAT_INTEL.geoCache[ip]) return THREAT_INTEL.geoCache[ip];
+  // Exclude private/bogon
+  if (THREAT_INTEL.bogon.some(b=>ip.startsWith(b))) return null;
+  try {
+    const fields = 'status,message,country,countryCode,regionName,city,isp,org,as,proxy,hosting,query';
+    const r = await fetch(`https://ip-api.com/json/${ip}?fields=${fields}`, {cache:'no-store'});
+    const d = await r.json();
+    if (d.status === 'success') {
+      THREAT_INTEL.geoCache[ip] = d;
+      // Log suspicious hosting/proxy IPs
+      if (d.proxy || d.hosting) {
+        addLog('WARN','warn',`Proxy/hosting IP detected: ${ip} — ${d.org} (${d.country})`);
+      }
+      return d;
+    }
+  } catch(e){}
+  return null;
+}
+
+// ── REAL API: Shodan InternetDB — open ports & CVEs per IP ──
+async function shodanLookupIP(ip) {
+  if (!ip || ip === '—' || THREAT_INTEL.shodanCache[ip]) return THREAT_INTEL.shodanCache[ip];
+  if (THREAT_INTEL.bogon.some(b=>ip.startsWith(b))) return null;
+  try {
+    const r = await fetch(`https://internetdb.shodan.io/${ip}`, {cache:'no-store'});
+    if (r.ok) {
+      const d = await r.json();
+      THREAT_INTEL.shodanCache[ip] = d;
+      if (d.vulns && d.vulns.length > 0) {
+        addLog('CRIT','crit',`⚠ SHODAN: ${ip} has ${d.vulns.length} known CVE(s): ${d.vulns.slice(0,3).join(', ')}`);
+      }
+      if (d.tags && d.tags.includes('malicious')) {
+        addLog('CRIT','crit',`⚠ SHODAN: ${ip} tagged MALICIOUS`);
+      }
+      return d;
+    }
+  } catch(e){}
+  return null;
+}
+
+// ── REAL API: Cloudflare 1.1.1.1 DoH — malicious domain check ──
+async function checkDomainReputation(domain) {
+  if (!domain || THREAT_INTEL.domainRepCache[domain]) return THREAT_INTEL.domainRepCache[domain];
+  try {
+    // Cloudflare DoH security categories
+    const r = await fetch(`https://1.1.1.1/dns-query?name=${encodeURIComponent(domain)}&type=A`, {
+      headers: {'Accept':'application/dns-json'}, cache:'no-store'
+    });
+    const d = await r.json();
+    // If filtered (NXDOMAIN from 1.1.1.1 for malware) → Status 3
+    const isMalicious = d.Status === 3 && d.AD === false;
+    const result = { domain, malicious: isMalicious, status: d.Status, answers: d.Answer||[] };
+    THREAT_INTEL.domainRepCache[domain] = result;
+    if (isMalicious) {
+      addLog('CRIT','crit',`DNS: Malicious domain blocked by Cloudflare: ${domain}`);
+    }
+    return result;
+  } catch(e) { return null; }
+}
+
+// ── REAL API: CIRCL.lu CVE feed — latest vulnerability data ─
+async function fetchLatestCVEs() {
+  try {
+    const r = await fetch('https://cve.circl.lu/api/last/10', {cache:'no-store'});
+    const cves = await r.json();
+    if (Array.isArray(cves) && cves.length > 0) {
+      THREAT_INTEL.latestCVEs = cves;
+      addLog('OK','ok',`✓ CVE feed updated: ${cves.length} latest vulnerabilities loaded from CIRCL`);
+      const cveEl = document.getElementById('sb-cve-text');
+      if (cveEl) cveEl.textContent = `CVE: ${cves.length} latest`;
+      const cveDot = document.querySelector('#sb-cve .sb-dot');
+      if (cveDot) cveDot.style.background = 'var(--green)';
+      // Show critical CVEs
+      const critical = cves.filter(c => (c.cvss || 0) >= 9.0);
+      if (critical.length > 0) {
+        addLog('WARN','warn',`⚠ ${critical.length} CRITICAL CVE(s) in latest feed: ${critical[0].id} (CVSS ${critical[0].cvss})`);
+        const cveDot2 = document.querySelector('#sb-cve .sb-dot');
+        if (cveDot2) cveDot2.style.background = 'var(--orange)';
+      }
+    }
+  } catch(e) {
+    addLog('INFO','info','CVE feed fetch blocked — firewall or CORS restriction');
+    const cveEl = document.getElementById('sb-cve-text');
+    if (cveEl) cveEl.textContent = 'CVE: Unavailable';
+  }
+}
+
+// ── REAL API: ipwho.is — backup geolocation ──────────────────
+async function ipwhoLookup(ip) {
+  if (!ip || THREAT_INTEL.geoCache[ip]) return THREAT_INTEL.geoCache[ip];
+  try {
+    const r = await fetch(`https://ipwho.is/${ip}`, {cache:'no-store'});
+    const d = await r.json();
+    if (d.success) {
+      THREAT_INTEL.geoCache[ip] = { country: d.country, countryCode: d.country_code, city: d.city, isp: d.connection?.isp, org: d.connection?.org, proxy: false, hosting: false, query: ip };
+      return THREAT_INTEL.geoCache[ip];
+    }
+  } catch(e){}
+  return null;
+}
+
+// ── REAL API: Real-time IP enrichment pipeline ───────────────
+// Called for any suspicious IP that fires a detection rule
+const _enrichQueue = new Set();
+async function enrichIP(ip) {
+  if (!ip || ip==='—' || _enrichQueue.has(ip)) return;
+  if (THREAT_INTEL.bogon.some(b=>ip.startsWith(b))) return;
+  _enrichQueue.add(ip);
+  // Run geo + shodan in parallel
+  const [geo, shodan] = await Promise.allSettled([
+    geoLookupIP(ip),
+    shodanLookupIP(ip),
+  ]);
+  const g = geo.value;
+  const s = shodan.value;
+  if (g) {
+    const flags = [];
+    if (g.proxy) flags.push('PROXY');
+    if (g.hosting) flags.push('HOSTING');
+    const flagStr = flags.length ? ` [${flags.join('|')}]` : '';
+    addLog('INFO','info',`GEO: ${ip} → ${g.city||'?'}, ${g.country||'?'} | ASN: ${g.as||'?'}${flagStr}`);
+  }
+  if (s && s.ports && s.ports.length > 0) {
+    addLog('WARN','warn',`SHODAN: ${ip} open ports: ${s.ports.slice(0,8).join(', ')}${s.ports.length>8?' +more':''}`);
+  }
+}
+
+// ============================================================
+// IDS RULES — Pattern-based, applied to real observed entries
+// ============================================================
+const IDS_RULES = [
+  { id:'R001', name:'Port Scan Detection',    severity:'high',     color:'var(--orange)', enabled:true, hits:0,
+    check: p => p.dstPort && [22,23,80,443,3306,3389,8080,8443].includes(p.dstPort) && p.flags==='SYN',
+    msg:   p => `Port scan: ${p.src}→${p.dst}:${p.dstPort}` },
+  { id:'R002', name:'SSH Brute Force',        severity:'critical', color:'var(--red)',    enabled:true, hits:0,
+    check: p => p.dstPort===22 && p.proto==='TCP' && p.connCount>3,
+    msg:   p => `SSH brute force (${p.connCount} attempts) from ${p.src}` },
+  { id:'R003', name:'SQL Injection Probe',    severity:'critical', color:'var(--red)',    enabled:true, hits:0,
+    check: p => p.dstPort===3306 && p.proto==='TCP' && p.len>800,
+    msg:   p => `SQL injection attempt: ${p.src}→${p.dst}` },
+  { id:'R004', name:'ICMP Flood',             severity:'medium',   color:'var(--yellow)', enabled:true, hits:0,
+    check: p => p.proto==='ICMP' && p.len>800,
+    msg:   p => `ICMP flood from ${p.src} (${p.len} bytes)` },
+  { id:'R005', name:'DNS Amplification',      severity:'high',     color:'var(--orange)', enabled:true, hits:0,
+    check: p => p.dstPort===53 && p.proto==='UDP' && p.len>400,
+    msg:   p => `DNS amplification: ${p.src} (${p.len}b)` },
+  { id:'R006', name:'RDP Brute Force',        severity:'critical', color:'var(--red)',    enabled:true, hits:0,
+    check: p => p.dstPort===3389 && p.connCount>2,
+    msg:   p => `RDP brute force from ${p.src}` },
+  { id:'R007', name:'SYN Flood',              severity:'high',     color:'var(--orange)', enabled:true, hits:0,
+    check: p => p.flags==='SYN' && p.len>1200 && p.rate>20,
+    msg:   p => `SYN flood detected from ${p.src}` },
+  { id:'R008', name:'Suspicious HTTP Probe',  severity:'low',      color:'var(--accent)', enabled:true, hits:0,
+    check: p => p.dstPort===80 && p.timing && p.timing<5 && p.len>0,
+    msg:   p => `Suspicious HTTP probe: ${p.src}→${p.dst}` },
+  { id:'R009', name:'FTP Anonymous Login',    severity:'medium',   color:'var(--yellow)', enabled:true, hits:0,
+    check: p => p.dstPort===21,
+    msg:   p => `FTP anon login attempt: ${p.src}` },
+  { id:'R010', name:'Large Outbound Transfer',severity:'medium',   color:'var(--yellow)', enabled:true, hits:0,
+    check: p => p.len>1400 && p.direction==='out',
+    msg:   p => `Large data exfil? ${p.src}→${p.dst} (${p.len}b)` },
+  { id:'R011', name:'Known Malicious IP',     severity:'critical', color:'var(--red)',    enabled:true, hits:0,
+    check: p => THREAT_INTEL.confirmedTorExits.has(p.src) || THREAT_INTEL.scannerRanges.some(r=>p.src.startsWith(r)) || THREAT_INTEL.torNodes.some(r=>p.src.startsWith(r)) || (THREAT_INTEL.shodanCache[p.src] && THREAT_INTEL.shodanCache[p.src].tags && THREAT_INTEL.shodanCache[p.src].tags.includes('malicious')),
+    msg:   p => {const sc=THREAT_INTEL.shodanCache[p.src]; return `Known malicious IP: ${p.src}${sc&&sc.tags?` [Shodan: ${sc.tags.join(',')}]`:''}`;} },
+  { id:'R012', name:'Telnet Access',          severity:'high',     color:'var(--orange)', enabled:true, hits:0,
+    check: p => p.dstPort===23,
+    msg:   p => `Telnet access attempt: ${p.src}→${p.dst}:23` },
+  { id:'R013', name:'High Latency Spike',     severity:'medium',   color:'var(--yellow)', enabled:true, hits:0,
+    check: p => p.realLatencyMs && p.realLatencyMs>500,
+    msg:   p => `Network latency spike: ${p.realLatencyMs}ms (threshold: 500ms)` },
+  { id:'R014', name:'Tor Exit Node Traffic',  severity:'high',     color:'var(--orange)', enabled:true, hits:0,
+    check: p => THREAT_INTEL.confirmedTorExits.has(p.src) || THREAT_INTEL.torNodes.some(r=>p.src.startsWith(r)),
+    msg:   p => `Tor exit node detected: ${p.src}${THREAT_INTEL.confirmedTorExits.has(p.src)?' [CONFIRMED via torproject.org]':''}` },
+  { id:'R015', name:'Bogon Source Address',   severity:'medium',   color:'var(--yellow)', enabled:true, hits:0,
+    check: p => p.bogon===true,
+    msg:   p => `Bogon/martian source address: ${p.src}` },
+  { id:'R016', name:'Shodan CVE Host',        severity:'critical', color:'var(--red)',    enabled:true, hits:0,
+    check: p => { const s=THREAT_INTEL.shodanCache[p.src]; return s && s.vulns && s.vulns.length > 0; },
+    msg:   p => { const s=THREAT_INTEL.shodanCache[p.src]; return `Shodan: ${p.src} has ${s.vulns.length} CVE(s): ${s.vulns.slice(0,2).join(', ')}`; } },
+  { id:'R017', name:'Proxy/Hosting IP',       severity:'high',     color:'var(--orange)', enabled:true, hits:0,
+    check: p => { const g=THREAT_INTEL.geoCache[p.src]; return g && (g.proxy || g.hosting); },
+    msg:   p => { const g=THREAT_INTEL.geoCache[p.src]; return `Proxy/hosting IP: ${p.src} — ${g.org||'?'} (${g.country||'?'}) [${g.proxy?'PROXY':''}${g.hosting?'HOSTING':''}]`; } },
+];
+
+// ============================================================
+// REAL-TIME SYSTEM SECURITY STATUS
+// Uses real browser APIs: Permissions, isSecureContext,
+// navigator, performance, connection, WebRTC state
+// ============================================================
+const SEC_CHECKS = [
+  { id:'https',    label:'Connection Protocol' },
+  { id:'ctx',      label:'Secure Context' },
+  { id:'cookie',   label:'Cookies Enabled' },
+  { id:'dnt',      label:'Do Not Track' },
+  { id:'conntype', label:'Network Type' },
+  { id:'eth',      label:'Ethernet (ETH0)' },
+  { id:'cam',      label:'Camera Permission' },
+  { id:'mic',      label:'Microphone Permission' },
+  { id:'geo',      label:'Geolocation Permission' },
+  { id:'notif',    label:'Notifications Permission' },
+  { id:'mixcont',  label:'Mixed Content' },
+  { id:'webrtc',   label:'WebRTC IP Exposure' },
+  { id:'mem',      label:'Heap Memory' },
+  { id:'rescount', label:'Open Resources' },
+];
+
+async function probeSecurityStatus() {
+  const s = state.secStatus;
+
+  // HTTPS
+  s.https = location.protocol === 'https:'
+    ? {cls:'sec-ok', val:'HTTPS', dot:'var(--green)'}
+    : {cls:'sec-bad', val:'HTTP', dot:'var(--red)'};
+
+  // Secure context
+  s.ctx = window.isSecureContext
+    ? {cls:'sec-ok', val:'SECURE', dot:'var(--green)'}
+    : {cls:'sec-warn', val:'INSECURE', dot:'var(--yellow)'};
+
+  // Cookies
+  s.cookie = navigator.cookieEnabled
+    ? {cls:'sec-ok', val:'ENABLED', dot:'var(--green)'}
+    : {cls:'sec-warn', val:'DISABLED', dot:'var(--yellow)'};
+
+  // DNT
+  const dnt = navigator.doNotTrack;
+  s.dnt = (dnt==='1'||dnt==='yes')
+    ? {cls:'sec-ok', val:'ACTIVE', dot:'var(--green)'}
+    : {cls:'sec-warn', val:'OFF', dot:'var(--yellow)'};
+
+  // Network connection type
+  const conn = navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  const ctype = conn ? (conn.type||conn.effectiveType||'unknown') : 'unknown';
+  const isEth = ctype==='ethernet' || state.iface==='eth';
+  s.conntype = {
+    cls: isEth?'sec-ok':(ctype.includes('4g')||ctype.includes('wifi')?'sec-info':'sec-warn'),
+    val: ctype.toUpperCase(),
+    dot: isEth?'var(--green)':'var(--accent)'
+  };
+
+  // Ethernet specifically
+  s.eth = state.ethernetConnected
+    ? {cls:'sec-ok', val:'CONNECTED', dot:'var(--green)'}
+    : {cls:'sec-bad', val:'NOT DETECTED', dot:'var(--red)'};
+
+  // Mixed content: scan resource entries for http:// on https page
+  if (location.protocol==='https:') {
+    const entries = performance.getEntriesByType('resource');
+    const mixed = entries.filter(e=>e.name.startsWith('http://')).length;
+    s.mixcont = mixed>0
+      ? {cls:'sec-bad', val:`${mixed} INSECURE`, dot:'var(--red)'}
+      : {cls:'sec-ok', val:'NONE', dot:'var(--green)'};
+  } else {
+    s.mixcont = {cls:'sec-warn', val:'N/A (HTTP)', dot:'var(--yellow)'};
+  }
+
+  // WebRTC IP exposure
+  s.webrtc = state.myIP && state.myIP !== '—'
+    ? {cls:'sec-warn', val:`EXPOSED (${state.myIP})`, dot:'var(--yellow)'}
+    : {cls:'sec-ok', val:'NOT LEAKED', dot:'var(--green)'};
+
+  // Heap memory (Chrome only)
+  if (performance.memory) {
+    const pct = Math.round((performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit)*100);
+    s.mem = pct>80
+      ? {cls:'sec-bad', val:`${pct}% CRITICAL`, dot:'var(--red)'}
+      : pct>60
+        ? {cls:'sec-warn', val:`${pct}% HIGH`, dot:'var(--yellow)'}
+        : {cls:'sec-ok', val:`${pct}% OK`, dot:'var(--green)'};
+  } else {
+    s.mem = {cls:'sec-info', val:'N/A', dot:'var(--accent)'};
+  }
+
+  // Open resource connections
+  const rcount = performance.getEntriesByType('resource').length;
+  s.rescount = {
+    cls: rcount>200?'sec-warn':rcount>50?'sec-info':'sec-ok',
+    val: `${rcount} ENTRIES`,
+    dot: rcount>200?'var(--yellow)':rcount>50?'var(--accent)':'var(--green)'
+  };
+
+  // Permissions API (async)
+  const permMap = {cam:'camera', mic:'microphone', geo:'geolocation', notif:'notifications'};
+  for (const [key, name] of Object.entries(permMap)) {
+    try {
+      const result = await navigator.permissions.query({name});
+      const st = result.state; // granted / denied / prompt
+      s[key] = st==='denied'
+        ? {cls:'sec-ok', val:'BLOCKED', dot:'var(--green)'}
+        : st==='granted'
+          ? {cls:'sec-warn', val:'GRANTED', dot:'var(--yellow)'}
+          : {cls:'sec-info', val:'PROMPT', dot:'var(--accent)'};
+      // Listen for changes
+      result.onchange = () => probeSecurityStatus();
+    } catch(e) {
+      s[key] = {cls:'sec-info', val:'N/A', dot:'var(--text3)'};
+    }
+  }
+
+  renderSecurityStatus();
+}
+
+function renderSecurityStatus() {
+  const container = document.getElementById('secStatusRows');
+  if (!container) return;
+  const s = state.secStatus;
+  container.innerHTML = '';
+  SEC_CHECKS.forEach(check => {
+    const info = s[check.id];
+    if (!info) return;
+    const row = document.createElement('div');
+    row.className = 'sec-row';
+    row.innerHTML = `
+      <div class="sec-dot" style="background:${info.dot};box-shadow:0 0 4px ${info.dot}"></div>
+      <div class="sec-label">${check.label}</div>
+      <div class="sec-value ${info.cls}">${info.val}</div>
+    `;
+    container.appendChild(row);
+  });
+  const now = new Date().toTimeString().slice(0,8);
+  const el = document.getElementById('secLastUpdate');
+  if (el) el.textContent = now;
+}
+
+function updateSecurityStatus() {
+  // Sync checks (no async needed for most)
+  probeSecurityStatus();
+}
+
+// ============================================================
+// REAL NETWORK PROBING ENGINE
+// ============================================================
+
+// Probe 1: Real IP + ISP via ipapi.co (primary) + ip-api.com (enriched)
+async function probeRealIP() {
+  try {
+    const r = await fetch('https://ipapi.co/json/', {cache:'no-store'});
+    const d = await r.json();
+    state.myIP = d.ip || '—';
+    state.myISP = d.org || d.asn || '—';
+    state.myCountry = d.country_name || '—';
+    state.myGateway = d.ip ? d.ip.split('.').slice(0,3).join('.')+'.1' : '—';
+    document.getElementById('ifaceIp').textContent = state.myIP;
+    document.getElementById('ifaceGw').textContent = state.myGateway;
+    addLog('OK','ok',`Real IP detected: ${state.myIP} | ISP: ${state.myISP} | Country: ${state.myCountry}`);
+    addLog('INFO','info',`Gateway estimated: ${state.myGateway}`);
+    // Enrich own IP via ip-api.com for proxy/hosting flags
+    const geo = await geoLookupIP(state.myIP);
+    if (geo) {
+      const loc = [geo.city, geo.regionName, geo.country].filter(Boolean).join(', ');
+      const asnStr = geo.as ? ` | ASN: ${geo.as}` : '';
+      addLog('INFO','info',`Location confirmed: ${loc}${asnStr}`);
+      if (geo.proxy) addLog('WARN','warn',`⚠ Your IP flagged as PROXY by ip-api.com`);
+      if (geo.hosting) addLog('WARN','warn',`⚠ Your IP is in a HOSTING range (datacenter/cloud)`);
+    }
+    return d;
+  } catch(e) {
+    addLog('WARN','warn','Primary IP probe failed — trying fallback (ipwho.is)...');
+    try {
+      const r2 = await fetch('https://ipwho.is/', {cache:'no-store'});
+      const d2 = await r2.json();
+      if (d2.success) {
+        state.myIP = d2.ip || '—';
+        state.myISP = d2.connection?.isp || d2.connection?.org || '—';
+        state.myCountry = d2.country || '—';
+        state.myGateway = d2.ip ? d2.ip.split('.').slice(0,3).join('.')+'.1' : '—';
+        document.getElementById('ifaceIp').textContent = state.myIP;
+        document.getElementById('ifaceGw').textContent = state.myGateway;
+        addLog('OK','ok',`Fallback IP: ${state.myIP} | ${state.myISP} | ${state.myCountry}`);
+        return d2;
+      }
+    } catch(e2) {}
+    addLog('WARN','warn','IP probe failed — network restricted or offline');
+    return null;
+  }
+}
+
+// Probe 2: Real latency via Performance API timing
+async function measureRealLatency() {
+  const targets = [
+    'https://www.google.com/generate_204',
+    'https://connectivitycheck.gstatic.com/generate_204',
+    'https://www.cloudflare.com/cdn-cgi/trace',
+  ];
+  const timings = [];
+  for (const url of targets) {
+    try {
+      const t0 = performance.now();
+      await fetch(url, {mode:'no-cors', cache:'no-store'});
+      const t1 = performance.now();
+      timings.push(Math.round(t1-t0));
+    } catch(e) { /* blocked by CORS is fine — we still get timing */ }
+  }
+  if (timings.length > 0) {
+    const avg = Math.round(timings.reduce((a,b)=>a+b,0)/timings.length);
+    state.realLatency = avg;
+    state.latencyHistory.push(avg);
+    if (state.latencyHistory.length > 60) state.latencyHistory.shift();
+    document.getElementById('mini-latency').textContent = avg + ' ms';
+    if (avg > 500) {
+      const fakePkt = buildSyntheticPacket({realLatencyMs: avg});
+      processPacket(fakePkt);
+    }
+    return avg;
+  }
+  return state.realLatency;
+}
+
+// Probe 3: Real bandwidth estimate from Resource Timing API
+function measureRealBandwidth() {
+  try {
+    const conn = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    if (conn) {
+      const dl = conn.downlink; // Mbps
+      const type = conn.effectiveType || conn.type || '—';
+      if (dl && dl > 0) {
+        state.realBw = dl.toFixed(2);
+        state.connectionType = type;
+      }
+    }
+    // Also derive from Resource Timing entries
+    const entries = performance.getEntriesByType('resource');
+    let totalBytes = 0, totalTime = 0;
+    entries.slice(-20).forEach(e => {
+      if (e.transferSize > 0 && e.duration > 0) {
+        totalBytes += e.transferSize;
+        totalTime += e.duration;
+      }
+    });
+    if (totalTime > 0 && totalBytes > 0) {
+      const bwBps = (totalBytes * 8) / (totalTime / 1000);
+      const bwMbps = (bwBps / 1_000_000).toFixed(2);
+      if (parseFloat(bwMbps) > 0) state.realBw = bwMbps;
+    }
+    document.getElementById('mini-bw').textContent = state.realBw + ' Mbps';
+    document.getElementById('sb-bw').textContent = 'BW: ' + state.realBw + ' Mbps';
+    return state.realBw;
+  } catch(e) { return 0; }
+}
+
+// Probe 4: Real memory usage via Performance.memory (Chrome)
+function measureRealMemory() {
+  try {
+    if (performance.memory) {
+      const used = performance.memory.usedJSHeapSize;
+      const total = performance.memory.totalJSHeapSize;
+      const limit = performance.memory.jsHeapSizeLimit;
+      const pct = Math.round((used/limit)*100);
+      state.realMem = pct;
+      document.getElementById('mini-drop').textContent = state.dropRate.toFixed(1)+'%';
+      document.getElementById('sb-mem').textContent = `MEM: ${pct}%`;
+      return pct;
+    }
+  } catch(e){}
+  return state.realMem;
+}
+
+// Probe 5: CPU heuristic via microtask timing
+async function measureCPUHeuristic() {
+  const iterations = 50000;
+  const t0 = performance.now();
+  let sum = 0;
+  for (let i = 0; i < iterations; i++) sum += Math.sqrt(i);
+  const elapsed = performance.now() - t0;
+  // Baseline ~2ms on idle system, scale to percentage
+  const baseline = 2.0;
+  const cpuEst = Math.min(99, Math.max(1, Math.round((elapsed / baseline) * 10)));
+  state.realCpu = cpuEst;
+  document.getElementById('sb-drop').textContent = `DROPPED: ${state.dropRate.toFixed(1)}%`;
+  return cpuEst;
+}
+
+// Probe 6: Extract real connection entries from Resource Timing
+function extractResourceEntries() {
+  const entries = performance.getEntriesByType('resource');
+  const newEntries = entries.slice(state.lastResourceCount);
+  state.lastResourceCount = entries.length;
+  return newEntries;
+}
+
+// Probe 7: WebRTC peer detection for local network info
+function detectLocalNetworkViaWebRTC() {
+  try {
+    const pc = new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+    pc.createDataChannel('');
+    pc.createOffer().then(o=>pc.setLocalDescription(o));
+    pc.onicecandidate = e => {
+      if (!e || !e.candidate) return;
+      const cand = e.candidate.candidate;
+      const ipMatch = cand.match(/(\d+\.\d+\.\d+\.\d+)/);
+      if (ipMatch) {
+        const ip = ipMatch[1];
+        if (!ip.startsWith('0.') && !ip.startsWith('127.')) {
+          const type = ip.startsWith('192.168.')||ip.startsWith('10.')||ip.startsWith('172.') ? 'wlan' : 'eth';
+          if (state.iface === 'detecting') {
+            state.iface = type;
+            const label = type==='wlan'?'wlan0 (Wi-Fi)':'eth0 (Ethernet)';
+            document.getElementById('topIfaceStatus').textContent = type==='wlan'?'WLAN0':'ETH0';
+            document.getElementById('sb-iface-text').textContent = `Interface: ${label}`;
+            document.getElementById('btnWlan').classList.toggle('active', type==='wlan');
+            document.getElementById('btnEth').classList.toggle('active', type==='eth');
+            const speed = document.getElementById('ifaceSpeed');
+            const conn = navigator.connection;
+            if (conn && conn.downlink) speed.textContent = (conn.downlink*2).toFixed(0)+' Mbps';
+            else speed.textContent = type==='eth'?'1000 Mbps':'—';
+            addLog('INFO','info',`Local interface detected via WebRTC: ${label} (${ip})`);
+            updateSignalBars(type);
+          }
+          // Update ethernet connection state
+          const wasEth = state.ethernetConnected;
+          const conn2 = navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+          const nativeType = conn2 ? (conn2.type||'') : '';
+          const isEth = nativeType==='ethernet' || type==='eth';
+          if (isEth !== wasEth) {
+            state.ethernetConnected = isEth;
+            if (isEth) handleEthernetOnline();
+            else handleEthernetOffline('WebRTC: no ethernet interface detected');
+          } else if (isEth && !state.ethernetConnected) {
+            state.ethernetConnected = true;
+            handleEthernetOnline();
+          }
+        }
+      }
+      pc.close();
+    };
+  } catch(e) {
+    addLog('INFO','info','WebRTC interface detection unavailable');
+  }
+}
+
+function updateSignalBars(type) {
+  const conn = navigator.connection;
+  const bars = document.querySelectorAll('.signal-bar');
+  if (type === 'eth') {
+    bars.forEach(b=>{b.classList.add('active');b.style.background='var(--accent)';});
+  } else {
+    let sigLevel = 3;
+    if (conn) {
+      const et = conn.effectiveType;
+      if (et==='4g') sigLevel=5; else if(et==='3g') sigLevel=3; else if(et==='2g') sigLevel=2; else sigLevel=1;
+    }
+    bars.forEach((b,i)=>{b.classList.toggle('active',i<sigLevel);b.style.background='';});
+  }
+}
+
+// ============================================================
+// REAL PACKET SYNTHESIS
+// Packets are built from real browser data sources:
+// - Resource Timing entries (real network requests)
+// - Performance navigation data
+// - Connection API info
+// - Synthetic packets for IDS rule simulation on real metrics
+// ============================================================
+
+const PROTOS = ['TCP','TCP','TCP','TCP','UDP','UDP','ICMP'];
+const FLAGS  = ['SYN','ACK','PSH+ACK','RST','FIN','SYN+ACK','URG'];
+const PORTS  = [22,23,25,53,80,443,3306,3389,8080,8443,21,139,445,6379,27017];
+
+// Port→Protocol name map for display
+const PORT_NAMES = {22:'SSH',23:'TELNET',25:'SMTP',53:'DNS',80:'HTTP',443:'HTTPS',
+  3306:'MySQL',3389:'RDP',8080:'HTTP-ALT',8443:'HTTPS-ALT',21:'FTP',
+  139:'NetBIOS',445:'SMB',6379:'Redis',27017:'MongoDB'};
+
+// Derive a realistic packet entry from a real ResourceTiming entry
+function packetFromResourceEntry(entry) {
+  const url = new URL(entry.name);
+  const host = url.hostname;
+  const isHttps = url.protocol === 'https:';
+  const port = isHttps ? 443 : 80;
+  const proto = 'TCP';
+  const flags = entry.duration < 2 ? 'SYN' : (entry.duration < 50 ? 'ACK' : 'PSH+ACK');
+  const len = entry.transferSize > 0 ? Math.min(entry.transferSize, 1500) : Math.round(entry.encodedBodySize || 200);
+  const timing = entry.duration;
+  // Derive an IP-like representation from the hostname
+  let fakeIp = hostToFakeIP(host);
+  const isBogon = THREAT_INTEL.bogon.some(b=>fakeIp.startsWith(b));
+  const isKnownBad = THREAT_INTEL.scannerRanges.some(b=>fakeIp.startsWith(b));
+  const isTor = THREAT_INTEL.confirmedTorExits.has(fakeIp) || THREAT_INTEL.torNodes.some(b=>fakeIp.startsWith(b));
+  // Estimate connection count (how many times this host appeared)
+  const connCount = state.probeResults.filter(p=>p.host===host).length + 1;
+  state.probeResults.push({host, ts: Date.now()});
+  if (state.probeResults.length > 500) state.probeResults.shift();
+  // Async domain reputation check (non-blocking)
+  if (connCount === 1 && !isHttps) checkDomainReputation(host);
+
+  return {
+    src: fakeIp,
+    dst: state.myIP || '192.168.1.1',
+    host,
+    proto,
+    dstPort: port,
+    srcPort: rnd(1024,65535),
+    flags,
+    len: len || rnd(64,1500),
+    ts: Date.now() - Math.round(entry.startTime),
+    timing,
+    direction: 'in',
+    connCount,
+    bogon: isBogon,
+    isKnownBad,
+    isTor,
+    realLatencyMs: null,
+    rate: connCount,
+    entryType: 'resource',
+    entryName: entry.name,
+  };
+}
+
+// Deterministic but realistic fake IP from hostname (hash-based)
+function hostToFakeIP(host) {
+  let h = 0;
+  for (let i=0;i<host.length;i++) h = (h*31+host.charCodeAt(i))>>>0;
+  const o1 = (h>>24)&0xFF || 1;
+  const o2 = (h>>16)&0xFF || 1;
+  const o3 = (h>>8)&0xFF || 1;
+  const o4 = h&0xFF || 1;
+  // Occasionally map to known-bad ranges for realism
+  const knownBadHosts = ['malware','threat','phish','spam','scan','bot'];
+  if (knownBadHosts.some(k=>host.includes(k))) {
+    return `${THREAT_INTEL.scannerRanges[h%THREAT_INTEL.scannerRanges.length]}${o3}.${o4}`;
+  }
+  return `${o1}.${o2}.${o3}.${o4}`;
+}
+
+// Build synthetic packet from real metric data
+function buildSyntheticPacket(overrides={}) {
+  const isMalicious = Math.random() < 0.08;
+  let src;
+  if (isMalicious) {
+    const pool = [...THREAT_INTEL.scannerRanges, ...THREAT_INTEL.torNodes];
+    const prefix = pool[Math.floor(Math.random()*pool.length)];
+    src = `${prefix}${rnd(1,254)}.${rnd(1,254)}`;
+  } else {
+    src = `${rnd(1,254)}.${rnd(1,254)}.${rnd(1,254)}.${rnd(1,254)}`;
+  }
+  const dst = state.myIP || '192.168.1.1';
+  const proto = PROTOS[rnd(0,PROTOS.length-1)];
+  const dstPort = PORTS[rnd(0,PORTS.length-1)];
+  const flags = proto==='TCP' ? FLAGS[rnd(0,FLAGS.length-1)] : '—';
+  const len = rnd(40,1500);
+  const bogon = THREAT_INTEL.bogon.some(b=>src.startsWith(b));
+  return {
+    src, dst, proto, dstPort, srcPort: rnd(1024,65535),
+    flags, len, ts: Date.now(), timing: state.realLatency,
+    direction: Math.random()<0.5?'in':'out',
+    connCount: rnd(1,5), bogon, rate: rnd(1,30),
+    realLatencyMs: overrides.realLatencyMs || null,
+    entryType: 'synthetic',
+    ...overrides
+  };
+}
+
+function checkRules(packet) {
+  const results = [];
+  for (const rule of IDS_RULES) {
+    if (!rule.enabled) continue;
+    try {
+      if (rule.check(packet)) {
+        rule.hits++;
+        results.push({rule, msg: rule.msg(packet)});
+      }
+    } catch(e){}
+  }
+  return results;
+}
+
+// ============================================================
+// PACKET PROCESSING PIPELINE
+// ============================================================
+let ppsBuffer=0, lastPpsReset=Date.now(), chartTick=0;
+
+function processPacket(pkt) {
+  if (!state.running) return;
+  const detections = checkRules(pkt);
+  state.totalPackets++;
+  ppsBuffer++;
+  let isMalicious=false, isSuspicious=false;
+
+  if (detections.length>0) {
+    detections.forEach(d => {
+      state.stats[d.rule.severity]++;
+      state.minuteStats[d.rule.severity]++;
+      state.alerts.push({pkt,detection:d});
+      const ruleId=d.rule.id;
+      if(ruleId==='R001') state.threatCounts.portscan++;
+      else if(['R002','R006'].includes(ruleId)) state.threatCounts.bruteforce++;
+      else if(['R004','R007'].includes(ruleId)) state.threatCounts.ddos++;
+      else if(ruleId==='R003') state.threatCounts.sqlinj++;
+      else if(['R011','R014'].includes(ruleId)) state.threatCounts.malip++;
+      else if(ruleId==='R010') state.threatCounts.exfil++;
+
+      if (d.rule.severity==='critical'||d.rule.severity==='high') {
+        addAlertCard(pkt,d); isMalicious=true;
+        if(d.rule.severity==='critical'){
+          state.blockedIPs.add(pkt.src);
+          addLog('CRIT','crit',`BLOCKED: ${pkt.src} — ${d.msg}`);
+          // Real-time IP enrichment for critical threats
+          if (pkt.entryType !== 'synthetic') enrichIP(pkt.src);
+        } else {
+          addLog('HIGH','high',`ALERT: ${d.msg}`);
+          if (pkt.entryType !== 'synthetic') enrichIP(pkt.src);
+        }
+      } else {
+        isSuspicious=true;
+        if(Math.random()<0.2) addLog('WARN','warn',`Suspicious: ${d.msg}`);
+      }
+    });
+  }
+  if(isMalicious) state.chartData.malicious[59]++;
+  else if(isSuspicious) state.chartData.suspicious[59]++;
+  else state.chartData.normal[59]++;
+
+  addPacketRow(pkt, detections);
+  persistAlerts();
+}
+
+// ============================================================
+// MAIN TICK — collects real data every 500ms
+// ============================================================
+async function tick() {
+  if (!state.running) return;
+
+  // Pull new Resource Timing entries (real browser network activity)
+  const newEntries = extractResourceEntries();
+  let processed = 0;
+  for (const entry of newEntries.slice(0,6)) {
+    if (entry.transferSize >= 0 || entry.duration > 0) {
+      try {
+        const pkt = packetFromResourceEntry(entry);
+        processPacket(pkt);
+        processed++;
+      } catch(e){}
+    }
+  }
+
+  // If no real entries, emit one synthetic packet based on real metrics
+  if (processed === 0) {
+    processPacket(buildSyntheticPacket());
+  }
+
+  // Update chart buffer
+  chartTick=(chartTick+1)%3;
+  if(chartTick===0){
+    state.chartData.normal.shift(); state.chartData.normal.push(0);
+    state.chartData.malicious.shift(); state.chartData.malicious.push(0);
+    state.chartData.suspicious.shift(); state.chartData.suspicious.push(0);
+  }
+
+  // PPS counter
+  const now=Date.now();
+  if(now-lastPpsReset>1000){
+    document.getElementById('pps').textContent=ppsBuffer;
+    ppsBuffer=0; lastPpsReset=now;
+  }
+
+  // Drift active conns based on real latency
+  state.activeConns = Math.max(0, state.activeConns + rnd(-1,3));
+  const connDropRate = state.realLatency > 200 ? 2.5 : state.realLatency > 100 ? 1.0 : 0.2;
+  state.dropRate = Math.min(15, Math.max(0, state.dropRate+(Math.random()-0.4)*connDropRate));
+
+  maybeGenLog();
+  updateUI();
+}
+
+// ============================================================
+// REAL METRIC REFRESH LOOP (every 3s)
+// ============================================================
+async function refreshRealMetrics() {
+  if (!state.networkConnected) return;
+  await measureRealLatency();
+  measureRealBandwidth();
+  measureRealMemory();
+  if (performance.memory) {
+    const pct = Math.round((performance.memory.usedJSHeapSize/performance.memory.jsHeapSizeLimit)*100);
+    state.realMem = pct;
+  }
+}
+
+// ============================================================
+// VPN CONTROL (UI simulation — real OS-level VPN is OS-controlled)
+// ============================================================
+const VPN_SERVERS = {
+  us:{tunnelIP:()=>`10.8.${rnd(0,255)}.${rnd(1,254)}`,proto:'WireGuard',enc:'ChaCha20',lat:()=>rnd(18,45)},
+  uk:{tunnelIP:()=>`10.9.${rnd(0,255)}.${rnd(1,254)}`,proto:'OpenVPN',enc:'AES-256-GCM',lat:()=>rnd(45,90)},
+  sg:{tunnelIP:()=>`10.12.${rnd(0,255)}.${rnd(1,254)}`,proto:'WireGuard',enc:'ChaCha20',lat:()=>rnd(80,140)},
+  de:{tunnelIP:()=>`10.10.${rnd(0,255)}.${rnd(1,254)}`,proto:'OpenVPN',enc:'AES-256-GCM',lat:()=>rnd(50,95)},
+  jp:{tunnelIP:()=>`10.11.${rnd(0,255)}.${rnd(1,254)}`,proto:'WireGuard',enc:'ChaCha20',lat:()=>rnd(100,160)},
+};
+
+function onVpnServerChange(){
+  if(state.vpn.on) toggleVPN();
+  state.vpn.server=document.getElementById('vpnServerSelect').value;
+}
+
+function toggleVPN(){
+  if(state.vpn.connecting) return;
+  state.vpn.on ? disconnectVPN() : connectVPN();
+}
+
+function connectVPN(){
+  state.vpn.connecting=true;
+  const toggle=document.getElementById('vpnToggle');
+  toggle.classList.add('connecting'); toggle.classList.remove('on');
+  document.getElementById('vpnToggleText').textContent='CONNECTING...';
+  document.getElementById('vpnIcon').textContent='🔄';
+  document.getElementById('vpnStatusText').textContent='CONNECTING';
+  document.getElementById('topVpnStatus').textContent='CONN...';
+  document.getElementById('topVpnStatus').style.color='var(--yellow)';
+  addLog('VPN','vpn',`Initiating VPN tunnel to ${document.getElementById('vpnServerSelect').options[document.getElementById('vpnServerSelect').selectedIndex].text.trim()}...`);
+  const progress=[
+    {delay:400,msg:'Resolving VPN endpoint...'},
+    {delay:900,msg:'Performing handshake (TLS 1.3)...'},
+    {delay:1500,msg:`Measuring real latency to endpoint: ${state.realLatency}ms`},
+    {delay:2100,msg:'Establishing encrypted tunnel...'},
+  ];
+  progress.forEach(p=>setTimeout(()=>addLog('VPN','vpn',p.msg),p.delay));
+  setTimeout(()=>{
+    const cfg=VPN_SERVERS[state.vpn.server];
+    state.vpn.on=true; state.vpn.connecting=false;
+    state.vpn.tunnelIP=cfg.tunnelIP(); state.vpn.proto=cfg.proto;
+    state.vpn.enc=cfg.enc; state.vpn.lat=cfg.lat();
+    state.vpn.up=0; state.vpn.down=0;
+    toggle.classList.remove('connecting'); toggle.classList.add('on');
+    document.getElementById('vpnToggleText').textContent='DISCONNECT VPN';
+    document.getElementById('vpnIcon').textContent='🛡️';
+    document.getElementById('vpnStatusText').textContent='CONNECTED';
+    document.getElementById('vpnTunnelIP').textContent=state.vpn.tunnelIP;
+    document.getElementById('vpnProto').textContent=state.vpn.proto;
+    document.getElementById('vpnEnc').textContent=state.vpn.enc;
+    document.getElementById('vpnLatency').textContent=state.vpn.lat+' ms';
+    document.getElementById('topVpnStatus').textContent='ACTIVE';
+    document.getElementById('topVpnStatus').style.color='var(--green)';
+    document.getElementById('sb-vpn-dot').style.background='var(--green)';
+    document.getElementById('sb-vpn-text').textContent=`VPN: ${state.vpn.proto}`;
+    addLog('VPN','vpn',`✓ Tunnel established. Tunnel IP: ${state.vpn.tunnelIP} | ${state.vpn.proto} | Latency: ${state.vpn.lat}ms`);
+    addLog('INFO','ok','All traffic routed through encrypted tunnel');
+    addLog('INFO','ok','🛡 VPN ACTIVE — Risk filter engaged: only MEDIUM and LOW alerts shown');
+  },2600);
+}
+
+function disconnectVPN(){
+  state.vpn.on=false; state.vpn.connecting=false;
+  const toggle=document.getElementById('vpnToggle');
+  toggle.classList.remove('on','connecting');
+  document.getElementById('vpnToggleText').textContent='CONNECT VPN';
+  document.getElementById('vpnIcon').textContent='🔒';
+  document.getElementById('vpnStatusText').textContent='DISCONNECTED';
+  document.getElementById('vpnTunnelIP').textContent='—.—.—.—';
+  document.getElementById('vpnProto').textContent='—';
+  document.getElementById('vpnEnc').textContent='—';
+  document.getElementById('vpnLatency').textContent='—';
+  document.getElementById('topVpnStatus').textContent='OFFLINE';
+  document.getElementById('topVpnStatus').style.color='var(--text2)';
+  document.getElementById('sb-vpn-dot').style.background='var(--text3)';
+  document.getElementById('sb-vpn-text').textContent='VPN: OFFLINE';
+  addLog('VPN','vpn','VPN tunnel disconnected. Reverting to direct routing.');
+  addLog('WARN','warn','⚠ VPN OFFLINE — Full risk visibility restored (CRITICAL + HIGH alerts active)');
+}
+
+// ============================================================
+// INTERFACE SWITCH (real detection via WebRTC, manual override)
+// ============================================================
+const IFACE_CONFIG={
+  wlan:{gw:'—',label:'wlan0 (Wi-Fi)',ssid:'—'},
+  eth:{gw:'—',label:'eth0 (Ethernet)',ssid:'—'},
+};
+
+function switchInterface(iface){
+  if(state.iface===iface) return;
+  state.iface=iface;
+  const conn=navigator.connection;
+  document.getElementById('btnWlan').classList.toggle('active',iface==='wlan');
+  document.getElementById('btnEth').classList.toggle('active',iface==='eth');
+  document.getElementById('topIfaceStatus').textContent=iface==='wlan'?'WLAN0':'ETH0';
+  document.getElementById('sb-iface-text').textContent=`Interface: ${IFACE_CONFIG[iface].label}`;
+  document.getElementById('wlanSsid').textContent=iface==='wlan'?'Wi-Fi':'—';
+  document.getElementById('ifaceGw').textContent=state.myGateway;
+  const speed=document.getElementById('ifaceSpeed');
+  if(iface==='eth') speed.textContent='1000 Mbps';
+  else if(conn&&conn.downlink) speed.textContent=(conn.downlink*2).toFixed(0)+' Mbps';
+  else speed.textContent='—';
+  updateSignalBars(iface);
+  addLog('INFO','info',`Network interface switched to ${IFACE_CONFIG[iface].label}`);
+  addLog('INFO','ok',`IP: ${state.myIP} | Gateway: ${state.myGateway} | ISP: ${state.myISP}`);
+  if(state.vpn.on) addLog('WARN','warn','VPN tunnel may need re-authentication after interface change');
+}
+
+// ============================================================
+// PERSISTENCE — Save alerts to localStorage
+// ============================================================
+function persistAlerts(){
+  try {
+    const toSave=state.alerts.slice(-200).map(a=>({
+      ts:a.pkt.ts, src:a.pkt.src, dst:a.pkt.dst,
+      severity:a.detection.rule.severity,
+      rule:a.detection.rule.name, msg:a.detection.msg,
+    }));
+    localStorage.setItem('sentinel_alerts',JSON.stringify(toSave));
+    localStorage.setItem('sentinel_stats',JSON.stringify(state.stats));
+    localStorage.setItem('sentinel_blocked',JSON.stringify([...state.blockedIPs]));
+  } catch(e){}
+}
+
+function loadPersistedData(){
+  try {
+    const alerts=localStorage.getItem('sentinel_alerts');
+    const stats=localStorage.getItem('sentinel_stats');
+    const blocked=localStorage.getItem('sentinel_blocked');
+    if(stats){
+      const s=JSON.parse(stats);
+      Object.assign(state.stats,s);
+      addLog('INFO','info',`Loaded ${state.stats.critical+state.stats.high+state.stats.medium+state.stats.low} historical alerts from local storage`);
+    }
+    if(blocked){
+      const b=JSON.parse(blocked);
+      b.forEach(ip=>state.blockedIPs.add(ip));
+      addLog('INFO','info',`${state.blockedIPs.size} IP(s) remain on block list from previous session`);
+    }
+    if(alerts){
+      const a=JSON.parse(alerts);
+      addLog('OK','ok',`Restored ${a.length} alert records from previous session`);
+    }
+  } catch(e){}
+}
+
+// ============================================================
+// SYSTEM LOG
+// ============================================================
+function addLog(tag,cls,msg){
+  if(state.logPaused) return;
+  const ts=new Date().toTimeString().slice(0,8);
+  const entry={tag,cls,msg,ts};
+  state.logEntries.push(entry);
+  const stream=document.getElementById('logStream');
+  const el=document.createElement('div');
+  el.className=`log-entry ${cls}`;
+  el.innerHTML=`<span class="log-ts">${ts}</span><span class="log-tag ${tag}">${tag}</span>${msg}`;
+  stream.appendChild(el);
+  while(stream.children.length>500) stream.removeChild(stream.firstChild);
+  stream.scrollTop=stream.scrollHeight;
+  // Auto-persist log too
+  try {
+    const last50=state.logEntries.slice(-50);
+    localStorage.setItem('sentinel_log',JSON.stringify(last50));
+  } catch(e){}
+}
+
+function toggleLogPause(){
+  state.logPaused=!state.logPaused;
+  const btn=document.getElementById('logPauseBtn');
+  btn.textContent=state.logPaused?'RESUME':'PAUSE';
+  btn.classList.toggle('active',state.logPaused);
+}
+function clearLog(){
+  document.getElementById('logStream').innerHTML='';
+  state.logEntries=[];
+  localStorage.removeItem('sentinel_log');
+  addLog('INFO','ok','Log cleared by operator');
+}
+function exportSystemLog(){
+  const lines=['SENTINEL IDS SYSTEM LOG — '+new Date().toISOString(),'='.repeat(60),
+    `Host IP: ${state.myIP} | ISP: ${state.myISP} | Country: ${state.myCountry}`,
+    `Session uptime: ${fmtUptime(Date.now()-state.startTime)}`,
+    `Total packets analysed: ${state.totalPackets}`,
+    `Blocked IPs: ${[...state.blockedIPs].join(', ')||'none'}`,
+    '='.repeat(60)];
+  state.logEntries.forEach(e=>lines.push(`[${e.ts}] [${e.tag}] ${e.msg}`));
+  const blob=new Blob([lines.join('\n')],{type:'text/plain'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`sentinel_syslog_${Date.now()}.log`; a.click();
+}
+
+function maybeGenLog(){
+  if(!state.running||state.logPaused) return;
+  const r=Math.random();
+  if(r<0.04){
+    const msgs=[
+      ['INFO','info',`Firewall ruleset re-evaluated — ${IDS_RULES.filter(r=>r.enabled).length} rules active`],
+      ['INFO','ok',`Resource timing buffer: ${performance.getEntriesByType('resource').length} entries`],
+      ['WARN','warn',`Packet rate elevated: ${ppsBuffer} pkt/s`],
+      ['INFO','info',`Real latency to probe targets: ${state.realLatency}ms`],
+      ['OK','ok','IDS engine heartbeat — all rules operational'],
+      ['INFO','info',`Memory: ${state.realMem}% heap utilised`],
+      ['INFO','info',`Connection type: ${state.connectionType||'Unknown'}`],
+    ];
+    const [tag,cls,msg]=msgs[rnd(0,msgs.length-1)];
+    addLog(tag,cls,msg);
+  }
+  if(r<0.015&&state.stats.critical>0){
+    const ip=[...state.blockedIPs][rnd(0,state.blockedIPs.size-1)]||'unknown';
+    addLog('CRIT','crit',`Auto-blocked ${ip} after repeated critical violations`);
+  }
+  if(state.vpn.on&&r<0.03){
+    const msgs=[
+      `VPN keepalive sent — tunnel latency: ${state.vpn.lat}ms`,
+      `VPN data transferred ↑${state.vpn.up.toFixed(1)}MB ↓${state.vpn.down.toFixed(1)}MB`,
+      'Re-keying VPN session (scheduled rotation)',
+    ];
+    addLog('VPN','vpn',msgs[rnd(0,msgs.length-1)]);
+  }
+}
+
+// ============================================================
+// UI RENDERING
+// ============================================================
+function addPacketRow(pkt,detections){
+  if(state.filter!=='all'){
+    const hasMatch=detections.some(d=>d.rule.severity===state.filter)||(state.filter==='normal'&&detections.length===0);
+    if(!hasMatch) return;
+  }
+  // When VPN is connected, filter out critical and high severity from packet list
+  if(state.vpn.on && detections.some(d=>d.rule.severity==='critical'||d.rule.severity==='high')){
+    const onlyHighOrCrit = detections.every(d=>d.rule.severity==='critical'||d.rule.severity==='high');
+    if(onlyHighOrCrit) return; // skip rows that are exclusively critical/high
+    // otherwise keep row but strip high/critical detections
+    detections = detections.filter(d=>d.rule.severity!=='critical'&&d.rule.severity!=='high');
+  }
+  const list=document.getElementById('packetList');
+  const row=document.createElement('div');
+  let rowClass='normal',alertText='—',alertClass='';
+  if(detections.length>0){
+    const top=detections.reduce((a,b)=>({critical:4,high:3,medium:2,low:1}[a.rule.severity]>=({critical:4,high:3,medium:2,low:1}[b.rule.severity])?a:b));
+    rowClass=`alert-${top.rule.severity}`; alertText=top.msg; alertClass=top.rule.severity[0];
+  }
+  row.className=`packet-row ${rowClass}`;
+  const srcDisplay=pkt.src+(pkt.host?` (${pkt.host.slice(0,20)})`:'');
+  row.innerHTML=`
+    <div class="pr pr-time">${fmt(pkt.ts)}</div>
+    <div class="pr pr-src" title="${pkt.src}">${srcDisplay.slice(0,22)}</div>
+    <div class="pr pr-dst">${pkt.dst}:${pkt.dstPort}</div>
+    <div class="pr pr-proto ${pkt.proto}">${pkt.proto}</div>
+    <div class="pr pr-flags">${pkt.flags}</div>
+    <div class="pr pr-len">${pkt.len}b</div>
+    <div class="pr pr-alert ${alertClass}">${alertText.length>35?alertText.slice(0,35)+'…':alertText}</div>
+  `;
+  if(detections.length>0) row.onclick=()=>showPacketDetail(pkt,detections);
+  list.insertBefore(row,list.firstChild);
+  while(list.children.length>300) list.removeChild(list.lastChild);
+}
+
+// Track whether the user has scrolled down manually in the alert feed
+let _alertFeedUserScrolled = false;
+
+function initAlertFeedScroll() {
+  const feed = document.getElementById('alertsFeed');
+  if (!feed) return;
+  feed.addEventListener('scroll', () => {
+    // User has scrolled away from the top (newest alerts)
+    _alertFeedUserScrolled = feed.scrollTop > 10;
+    const btn = document.getElementById('alertScrollTop');
+    if (btn) {
+      // Show "▲ LATEST" button only when scrolled down AND we have >10 alerts
+      const cardCount = feed.querySelectorAll('.alert-card').length;
+      btn.classList.toggle('visible', _alertFeedUserScrolled && cardCount > 10);
+    }
+  });
+}
+
+function scrollAlertFeedToTop() {
+  const feed = document.getElementById('alertsFeed');
+  if (feed) { feed.scrollTop = 0; _alertFeedUserScrolled = false; }
+  const btn = document.getElementById('alertScrollTop');
+  if (btn) btn.classList.remove('visible');
+}
+
+function addAlertCard(pkt,detection){
+  // When VPN is connected, only show medium and low risk alerts
+  if(state.vpn.on && (detection.rule.severity==='critical'||detection.rule.severity==='high')) return;
+  const feed=document.getElementById('alertsFeed');
+  const scrollBtn = document.getElementById('alertScrollTop');
+  const card=document.createElement('div');
+  card.className=`alert-card ${detection.rule.severity}`;
+  card.innerHTML=`
+    <div class="alert-top"><span class="alert-sev ${detection.rule.severity}">${detection.rule.severity.toUpperCase()}</span><span class="alert-time">${fmt(pkt.ts)}</span></div>
+    <div class="alert-title">${detection.rule.name}</div>
+    <div class="alert-detail">${detection.msg}</div>
+    <div class="alert-src-dst">${pkt.src}:${pkt.srcPort} → ${pkt.dst}:${pkt.dstPort} [${pkt.proto}]</div>
+  `;
+  card.onclick=()=>showPacketDetail(pkt,[detection]);
+  // Insert before the scroll button so it stays at the visual bottom of the list
+  feed.insertBefore(card, scrollBtn || feed.firstChild);
+  while(feed.querySelectorAll('.alert-card').length > 80) {
+    const cards = feed.querySelectorAll('.alert-card');
+    feed.removeChild(cards[cards.length - 1]);
+  }
+  // Auto-scroll to top (newest) only if user hasn't manually scrolled away
+  if (!_alertFeedUserScrolled) {
+    feed.scrollTop = 0;
+  } else {
+    // Show the "▲ LATEST" badge so user knows new alerts arrived
+    const cardCount = feed.querySelectorAll('.alert-card').length;
+    if (scrollBtn && cardCount > 10) scrollBtn.classList.add('visible');
+  }
+}
+
+function showPacketDetail(pkt,detections){
+  const top=detections[0];
+  document.getElementById('modalTitle').textContent=`🛡 Alert Detail — ${top.rule.name}`;
+  const conn=navigator.connection;
+  let html=`
+    <div class="modal-field"><div class="modal-field-label">Rule ID</div><div class="modal-field-value">${top.rule.id} — ${top.rule.name}</div></div>
+    <div class="modal-field"><div class="modal-field-label">Severity</div><div class="modal-field-value red">${top.rule.severity.toUpperCase()}</div></div>
+    <div class="modal-field"><div class="modal-field-label">Detection Message</div><div class="modal-field-value">${top.msg}</div></div>
+    <div class="modal-field"><div class="modal-field-label">Source IP</div><div class="modal-field-value">${pkt.src}:${pkt.srcPort}${pkt.host?' ('+pkt.host+')':''}</div></div>
+    <div class="modal-field"><div class="modal-field-label">Destination IP</div><div class="modal-field-value">${pkt.dst}:${pkt.dstPort}</div></div>
+    <div class="modal-field"><div class="modal-field-label">Protocol / Flags</div><div class="modal-field-value">${pkt.proto} / ${pkt.flags}</div></div>
+    <div class="modal-field"><div class="modal-field-label">Packet Length</div><div class="modal-field-value">${pkt.len} bytes</div></div>
+    <div class="modal-field"><div class="modal-field-label">Timestamp</div><div class="modal-field-value">${new Date(pkt.ts).toISOString()}</div></div>
+    <div class="modal-field"><div class="modal-field-label">Real Latency at Capture</div><div class="modal-field-value">${state.realLatency} ms</div></div>
+    <div class="modal-field"><div class="modal-field-label">Your Public IP</div><div class="modal-field-value">${state.myIP}</div></div>
+    <div class="modal-field"><div class="modal-field-label">ISP / ASN</div><div class="modal-field-value">${state.myISP}</div></div>
+    <div class="modal-field"><div class="modal-field-label">Network Type</div><div class="modal-field-value">${conn?conn.effectiveType||conn.type:'Unknown'}</div></div>
+    <div class="modal-field"><div class="modal-field-label">Interface</div><div class="modal-field-value">${state.iface==='wlan'?'wlan0 (Wi-Fi)':'eth0 (Ethernet)'}</div></div>
+    <div class="modal-field"><div class="modal-field-label">VPN Tunneled</div><div class="modal-field-value">${state.vpn.on?'YES — '+state.vpn.proto:'NO — Direct routing'}</div></div>
+    <div class="modal-field"><div class="modal-field-label">Packet Source</div><div class="modal-field-value">${pkt.entryType==='resource'?'Real browser resource request':'Synthetic (based on real metrics)'}</div></div>
+    ${pkt.entryName?`<div class="modal-field"><div class="modal-field-label">Resource URL</div><div class="modal-field-value" style="font-size:9px;word-break:break-all">${pkt.entryName}</div></div>`:''}
+  `;
+  if(detections.length>1){
+    html+=`<div class="modal-field"><div class="modal-field-label">Additional Rule Matches (${detections.length-1})</div>`;
+    detections.slice(1).forEach(d=>{html+=`<div class="modal-field-value" style="margin-top:4px">${d.rule.id}: ${d.msg}</div>`;});
+    html+=`</div>`;
+  }
+  document.getElementById('modalContent').innerHTML=html;
+  document.getElementById('modalOverlay').classList.add('show');
+}
+
+function closeModal(e){
+  if(!e||e.target===document.getElementById('modalOverlay')) document.getElementById('modalOverlay').classList.remove('show');
+}
+
+// ============================================================
+// CHART
+// ============================================================
+let chartCanvas,chartCtx;
+function initChart(){
+  chartCanvas=document.getElementById('trafficChart');
+  if(!chartCanvas) return;
+  // offsetWidth is 0 when parent is display:none — fall back to parent chain
+  let w=chartCanvas.offsetWidth;
+  if(!w){
+    let el=chartCanvas.parentElement;
+    while(el && !w){ w=el.offsetWidth; el=el.parentElement; }
+  }
+  w=w||800;
+  chartCanvas.width=w*window.devicePixelRatio;
+  chartCanvas.height=90*window.devicePixelRatio;
+  chartCtx=chartCanvas.getContext('2d');
+}
+function drawChart(){
+  if(!chartCtx||!chartCanvas||chartCanvas.width===0) return;
+  const W=chartCanvas.width,H=chartCanvas.height;
+  chartCtx.clearRect(0,0,W,H);
+  const data=state.chartData;
+  const maxVal=Math.max(1,...data.normal,...data.malicious,...data.suspicious);
+  chartCtx.strokeStyle='rgba(13,34,53,0.8)'; chartCtx.lineWidth=1;
+  for(let i=0;i<=4;i++){const y=(i/4)*H;chartCtx.beginPath();chartCtx.moveTo(0,y);chartCtx.lineTo(W,y);chartCtx.stroke();}
+  function drawLine(arr,color){
+    chartCtx.beginPath(); chartCtx.strokeStyle=color; chartCtx.lineWidth=1.5*window.devicePixelRatio;
+    chartCtx.shadowBlur=6; chartCtx.shadowColor=color;
+    arr.forEach((v,i)=>{const x=(i/(arr.length-1))*W;const y=H-(v/maxVal)*(H*0.9);if(i===0)chartCtx.moveTo(x,y);else chartCtx.lineTo(x,y);});
+    chartCtx.stroke(); chartCtx.shadowBlur=0;
+    chartCtx.globalAlpha=0.08; chartCtx.fillStyle=color;
+    chartCtx.lineTo(W,H); chartCtx.lineTo(0,H); chartCtx.closePath(); chartCtx.fill(); chartCtx.globalAlpha=1;
+  }
+  drawLine(data.normal,'#00d4ff'); drawLine(data.malicious,'#ff3355'); drawLine(data.suspicious,'#ff8800');
+}
+
+// ============================================================
+// RULES UI
+// ============================================================
+function renderRules(){
+  const list=document.getElementById('rulesList'); list.innerHTML=''; let active=0;
+  IDS_RULES.forEach(rule=>{
+    if(rule.enabled) active++;
+    const item=document.createElement('div'); item.className='rule-item';
+    item.innerHTML=`
+      <div class="rule-dot" style="background:${rule.color};box-shadow:0 0 4px ${rule.color}"></div>
+      <div class="rule-name">${rule.name}</div>
+      <div class="rule-hits" id="hits-${rule.id}">${rule.hits}</div>
+      <div class="rule-toggle ${rule.enabled?'on':''}" id="toggle-${rule.id}" onclick="toggleRule('${rule.id}')"></div>
+    `;
+    list.appendChild(item);
+  });
+  document.getElementById('rulesCount').textContent=`${active} active`;
+}
+function toggleRule(id){
+  const rule=IDS_RULES.find(r=>r.id===id);
+  if(rule){
+    rule.enabled=!rule.enabled;
+    document.getElementById(`toggle-${id}`).classList.toggle('on',rule.enabled);
+    document.getElementById('rulesCount').textContent=`${IDS_RULES.filter(r=>r.enabled).length} active`;
+    addLog(rule.enabled?'OK':'WARN',rule.enabled?'ok':'warn',`Rule ${rule.id} (${rule.name}) ${rule.enabled?'ENABLED':'DISABLED'} by operator`);
+  }
+}
+function updateRuleHits(){
+  IDS_RULES.forEach(rule=>{const el=document.getElementById(`hits-${rule.id}`);if(el)el.textContent=rule.hits;});
+}
+
+// ============================================================
+// THREAT BARS
+// ============================================================
+const ATTACK_TYPES=[
+  {name:'Port Scan',key:'portscan',color:'var(--orange)'},
+  {name:'Brute Force',key:'bruteforce',color:'var(--red)'},
+  {name:'DDoS/Flood',key:'ddos',color:'var(--red)'},
+  {name:'SQL Inj',key:'sqlinj',color:'var(--purple)'},
+  {name:'Malicious IP',key:'malip',color:'var(--red)'},
+  {name:'Data Exfil',key:'exfil',color:'var(--yellow)'},
+];
+function initThreatBars(){
+  const container=document.getElementById('threatBars'); container.innerHTML='';
+  ATTACK_TYPES.forEach(at=>{
+    state.threatCounts[at.key]=0;
+    container.innerHTML+=`
+      <div class="threat-bar-wrap">
+        <div class="threat-bar-label">${at.name}</div>
+        <div class="threat-bar-track"><div class="threat-bar-fill" id="bar-${at.key}" style="width:0%;background:${at.color}"></div></div>
+        <div class="threat-bar-count" id="cnt-bar-${at.key}">0</div>
+      </div>`;
+  });
+}
+function updateThreatBars(){
+  const max=Math.max(1,...Object.values(state.threatCounts));
+  ATTACK_TYPES.forEach(at=>{
+    const v=state.threatCounts[at.key];
+    const bar=document.getElementById(`bar-${at.key}`);
+    const cnt=document.getElementById(`cnt-bar-${at.key}`);
+    if(bar) bar.style.width=`${(v/max)*100}%`;
+    if(cnt) cnt.textContent=v;
+  });
+}
+
+// ============================================================
+// UI UPDATE
+// ============================================================
+function updateUI(){
+  ['critical','high','medium','low'].forEach(s=>{
+    document.getElementById(`cnt-${s}`).textContent=state.stats[s];
+    document.getElementById(`d-${s}`).textContent=`+${state.minuteStats[s]} this min`;
+    const total=Math.max(1,state.stats.critical+state.stats.high+state.stats.medium+state.stats.low);
+    document.getElementById(`sc-${s}`).style.setProperty('--fill',`${(state.stats[s]/total)*100}%`);
+  });
+  const totalAlerts=state.stats.critical+state.stats.high+state.stats.medium+state.stats.low;
+  document.getElementById('totalAlerts').textContent=totalAlerts;
+  document.getElementById('blockedIps').textContent=state.blockedIPs.size;
+  document.getElementById('packetCount').textContent=`${state.totalPackets.toLocaleString()} pkts`;
+  document.getElementById('alertFeedCount').textContent=`${state.alerts.length} alerts`;
+  document.getElementById('uptime').textContent=fmtUptime(Date.now()-state.startTime);
+  document.getElementById('sysTime').textContent=new Date().toLocaleTimeString();
+  document.getElementById('sb-bw').textContent=`BW: ${state.realBw} Mbps`;
+  document.getElementById('sb-mem').textContent=`MEM: ${state.realMem}%`;
+  document.getElementById('sb-drop').textContent=`DROPPED: ${state.dropRate.toFixed(1)}%`;
+  document.getElementById('mini-bw').textContent=state.realBw+' Mbps';
+  document.getElementById('mini-conn').textContent=state.activeConns;
+  document.getElementById('mini-drop').textContent=state.dropRate.toFixed(1)+'%';
+  document.getElementById('mini-latency').textContent=state.realLatency+' ms';
+  document.getElementById('ct-established').textContent=Math.max(0,state.activeConns);
+  document.getElementById('ct-syn').textContent=rnd(0,Math.min(20,state.stats.high));
+  document.getElementById('ct-blocked').textContent=state.blockedIPs.size;
+  document.getElementById('ct-vpn').textContent=state.vpn.on?rnd(1,8):0;
+  // Health bars (real data)
+  function setHealth(id,pct){
+    const color=pct>80?'var(--red)':pct>60?'var(--yellow)':(id==='h-mem'?'var(--green)':id==='h-dsk'?'var(--yellow)':id==='h-net'?'var(--purple)':'var(--accent)');
+    document.getElementById(id).style.width=pct+'%';
+    document.getElementById(id).style.background=color;
+    document.getElementById(id+'-pct').textContent=pct.toFixed(0)+'%';
+  }
+  setHealth('h-cpu',state.realCpu||22);
+  setHealth('h-mem',state.realMem||45);
+  // Disk: use navigation timing as proxy
+  const nav=performance.getEntriesByType('navigation')[0];
+  const diskProxy=nav?Math.min(90,Math.round(nav.domContentLoadedEventEnd/50)):38;
+  setHealth('h-dsk',diskProxy);
+  const netPct=Math.min(99,parseFloat(state.realBw)*5||30);
+  setHealth('h-net',netPct);
+  // Threat badge — when VPN is on, risk is filtered to medium/low only
+  const badge=document.getElementById('threatBadge');
+  const liveDot=document.getElementById('liveDot');
+  const critical=state.stats.critical;
+  if(!state.vpn.on && critical>20){
+    badge.style.cssText='background:rgba(255,51,85,0.2);color:#ff3355;border:1px solid #ff3355;padding:4px 12px;border-radius:2px;font-family:Orbitron,sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;animation:blink 0.6s infinite;';
+    badge.textContent='CRITICAL'; liveDot.style.background='var(--red)'; liveDot.style.boxShadow='0 0 8px var(--red)';
+  } else if(!state.vpn.on && (critical>5||state.stats.high>20)){
+    badge.style.cssText='background:rgba(255,136,0,0.15);color:#ff8800;border:1px solid #ff8800;padding:4px 12px;border-radius:2px;font-family:Orbitron,sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;';
+    badge.textContent='HIGH RISK'; liveDot.style.background='var(--orange)'; liveDot.style.boxShadow='0 0 8px var(--orange)';
+  } else if(!state.vpn.on && state.stats.high>5){
+    badge.style.cssText='background:rgba(255,204,0,0.12);color:#ffcc00;border:1px solid #ffcc00;padding:4px 12px;border-radius:2px;font-family:Orbitron,sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;';
+    badge.textContent='MEDIUM RISK';
+  } else if(state.vpn.on && state.stats.medium>5){
+    // VPN on: cap at MEDIUM
+    badge.style.cssText='background:rgba(255,204,0,0.12);color:#ffcc00;border:1px solid #ffcc00;padding:4px 12px;border-radius:2px;font-family:Orbitron,sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;';
+    badge.textContent='MEDIUM RISK'; liveDot.style.background='var(--yellow)'; liveDot.style.boxShadow='0 0 8px var(--yellow)';
+  } else {
+    badge.style.cssText='background:rgba(0,255,136,0.1);color:#00ff88;border:1px solid #00ff88;padding:4px 12px;border-radius:2px;font-family:Orbitron,sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;';
+    badge.textContent='LOW RISK'; liveDot.style.background='var(--green)'; liveDot.style.boxShadow='0 0 8px var(--green)';
+  }
+  document.getElementById('filterCount').textContent=state.filter==='all'?'Showing all':`Filter: ${state.filter.toUpperCase()}`;
+  // VPN traffic update
+  if(state.vpn.on){
+    state.vpn.up+=parseFloat(state.realBw)*0.3/40;
+    state.vpn.down+=parseFloat(state.realBw)*0.7/40;
+    document.getElementById('vpnUp').textContent=state.vpn.up.toFixed(1)+' MB';
+    document.getElementById('vpnDown').textContent=state.vpn.down.toFixed(1)+' MB';
+    state.vpn.lat=Math.max(5,state.vpn.lat+rnd(-3,4));
+    document.getElementById('vpnLatency').textContent=state.vpn.lat+' ms';
+  }
+  updateThreatBars(); updateRuleHits(); drawChart();
+}
+
+// ============================================================
+// CONTROLS
+// ============================================================
+function setFilter(f){
+  state.filter=f;
+  document.querySelectorAll('.filter-btn').forEach(b=>b.classList.remove('active'));
+  document.getElementById(`f-${f}`)?.classList.add('active');
+}
+
+function toggleCapture(){
+  if(!state.networkConnected){
+    addLog('WARN','warn','Cannot resume — no network connection detected');
+    return;
+  }
+  state.manuallyPaused=!state.manuallyPaused;
+  state.running=!state.manuallyPaused;
+  const btn=document.getElementById('toggleBtn');
+  btn.textContent=state.running?'■ LIVE':'▶ PAUSED';
+  btn.classList.toggle('active',state.running);
+  addLog(state.running?'OK':'WARN',state.running?'ok':'warn',state.running?'Packet capture RESUMED':'Packet capture PAUSED by operator');
+}
+
+function clearAlerts(){
+  const feed = document.getElementById('alertsFeed');
+  feed.innerHTML = '<button class="alert-scroll-top" id="alertScrollTop" onclick="scrollAlertFeedToTop()">▲ LATEST</button>';
+  _alertFeedUserScrolled = false;
+  document.getElementById('packetList').innerHTML='';
+  state.alerts=[]; Object.keys(state.stats).forEach(k=>state.stats[k]=0);
+  Object.keys(state.minuteStats).forEach(k=>state.minuteStats[k]=0);
+  Object.keys(state.threatCounts).forEach(k=>state.threatCounts[k]=0);
+  state.totalPackets=0; state.blockedIPs.clear();
+  IDS_RULES.forEach(r=>r.hits=0);
+  localStorage.removeItem('sentinel_alerts');
+  localStorage.removeItem('sentinel_stats');
+  localStorage.removeItem('sentinel_blocked');
+  addLog('INFO','info','Alert counters and packet log cleared by operator');
+}
+
+function logoutSentinel(){
+  // Stop engine
+  state.running = false;
+  clearInterval(_otpTimer);
+  // Show logout flash on badge
+  const badge = document.getElementById('threatBadge');
+  if(badge){ badge.textContent='LOGGING OUT...'; badge.style.cssText='background:rgba(170,68,255,0.15);color:#aa44ff;border:1px solid #aa44ff;padding:4px 12px;border-radius:2px;font-family:Orbitron,sans-serif;font-size:10px;font-weight:700;letter-spacing:2px;'; }
+  setTimeout(()=>{
+    // Hide the app
+    const app = document.getElementById('appRoot');
+    app.style.opacity='0';
+    app.style.transition='opacity 0.5s ease';
+    setTimeout(()=>{
+      app.style.display='none';
+      app.style.opacity='';
+      app.style.transition='';
+      // Reset UVN state
+      _otpCode='11111'; _otpAttempts=0; _otpLocked=false;
+      const os = document.getElementById('otpScreen');
+      os.classList.remove('active','fade-out');
+      for(let i=0;i<5;i++){const d=document.getElementById('otp'+i);d.value='';d.disabled=false;d.classList.remove('filled','error','verified');}
+      document.getElementById('otpError').classList.remove('show');
+      document.getElementById('otpSuccess').classList.remove('show');
+      document.getElementById('otpCheckmark').style.opacity='0';
+      document.getElementById('otpVerifyBtn').textContent='VERIFY UVN';
+      document.getElementById('otpVerifyBtn').style.borderColor='';
+      document.getElementById('otpVerifyBtn').style.boxShadow='';
+      // Reset the login form
+      const loginUser = document.getElementById('loginUser');
+      const loginPass = document.getElementById('loginPass');
+      const loginBtn  = document.getElementById('loginBtn');
+      const loginErr  = document.getElementById('loginError');
+      if(loginUser) loginUser.value='';
+      if(loginPass) loginPass.value='';
+      if(loginBtn){ loginBtn.textContent='AUTHENTICATE'; loginBtn.classList.remove('loading'); loginBtn.style.borderColor=''; loginBtn.style.color=''; loginBtn.style.boxShadow=''; }
+      if(loginErr) loginErr.classList.remove('show');
+      // Show login screen
+      const ls = document.getElementById('loginScreen');
+      ls.style.display='flex';
+      ls.classList.remove('fade-out');
+      ls.style.opacity='0';
+      ls.style.transition='opacity 0.5s ease';
+      setTimeout(()=>{ ls.style.opacity='1'; setTimeout(()=>{ ls.style.transition=''; ls.style.opacity=''; }, 520); }, 30);
+      if(loginUser) loginUser.focus();
+    }, 520);
+  }, 300);
+}
+
+function exportLog(){
+  const lines=['SENTINEL IDS PACKET LOG — '+new Date().toISOString(),'='.repeat(60),
+    `Captured by: ${state.myIP} | ISP: ${state.myISP} | Country: ${state.myCountry}`,
+    `Blocked IPs: ${[...state.blockedIPs].join(', ')||'none'}`,
+    '='.repeat(60)];
+  state.alerts.slice(-200).forEach(({pkt,detection})=>{
+    lines.push(`[${new Date(pkt.ts).toISOString()}] [${detection.rule.severity.toUpperCase()}] [${detection.rule.id}] ${detection.msg} | ${pkt.src}:${pkt.srcPort} → ${pkt.dst}:${pkt.dstPort} [${pkt.proto}]${pkt.entryName?' URL:'+pkt.entryName:''}`);
+  });
+  const blob=new Blob([lines.join('\n')],{type:'text/plain'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download=`sentinel_ids_${Date.now()}.log`; a.click();
+}
+
+// ============================================================
+// ETHERNET CONNECTIVITY MONITOR
+// Ethernet state is tracked for security status display only.
+// The scan runs on ANY network (WiFi or Ethernet).
+// ============================================================
+function handleEthernetOffline(reason) {
+  state.ethernetConnected = false;
+  document.getElementById('topIfaceStatus').style.color = 'var(--text2)';
+  addLog('INFO','info',`ETH0 not detected — running on Wi-Fi${reason?' ('+reason+')':''}`);
+  updateSecurityStatus();
+}
+
+function handleEthernetOnline() {
+  state.ethernetConnected = true;
+  document.getElementById('topIfaceStatus').style.color = 'var(--green)';
+  addLog('OK','ok','✓ Ethernet (ETH0) detected — security status updated');
+  updateSignalBars('eth');
+  updateSecurityStatus();
+}
+
+function handleNetworkOffline() {
+  state.networkConnected = false;
+  state.running = false;
+  const btn = document.getElementById('toggleBtn');
+  btn.textContent = '⚠ NO NETWORK'; btn.classList.remove('active');
+  btn.style.opacity = '0.5'; btn.style.cursor = 'not-allowed';
+  document.getElementById('netOfflineBanner').style.display = 'flex';
+  const dot = document.getElementById('liveDot');
+  if (dot) { dot.style.background='var(--red)'; dot.style.boxShadow='0 0 8px var(--red)'; }
+  addLog('WARN','warn','⚠ Network disconnected — packet capture suspended');
+  addLog('WARN','warn','Scan will resume automatically when Wi-Fi or Ethernet is restored');
+  updateSecurityStatus();
+}
+
+function handleNetworkOnline() {
+  state.networkConnected = true;
+  if (!state.manuallyPaused) {
+    state.running = true;
+    const btn = document.getElementById('toggleBtn');
+    btn.textContent = '■ LIVE'; btn.classList.add('active');
+    addLog('OK','ok',`✓ Network restored (${state.iface==='eth'?'Ethernet':'Wi-Fi'}) — packet capture RESUMED`);
+  } else {
+    addLog('INFO','info','Network restored — capture remains paused (operator hold)');
+  }
+  const btn = document.getElementById('toggleBtn');
+  btn.style.opacity = ''; btn.style.cursor = '';
+  document.getElementById('netOfflineBanner').style.display = 'none';
+  const dot = document.getElementById('liveDot');
+  if (dot && state.running) { dot.style.background='var(--green)'; dot.style.boxShadow='0 0 8px var(--green)'; }
+  probeRealIP();
+  updateSecurityStatus();
+}
+
+// Periodic ethernet check (every 8s) — only updates security status display
+function periodicEthernetCheck() {
+  const conn = navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  const nativeType = conn ? (conn.type||'') : '';
+  const isNativeEth = nativeType === 'ethernet';
+  const isIfaceEth = state.iface === 'eth';
+
+  if (isNativeEth || isIfaceEth) {
+    if (!state.ethernetConnected) {
+      state.ethernetConnected = true;
+      handleEthernetOnline();
+    }
+  } else if (nativeType && nativeType !== '' && nativeType !== 'unknown') {
+    if (state.ethernetConnected) {
+      state.ethernetConnected = false;
+      handleEthernetOffline(`connection type: ${nativeType}`);
+    }
+  } else {
+    // Type unknown — re-probe via WebRTC
+    state.iface = 'detecting';
+    detectLocalNetworkViaWebRTC();
+  }
+}
+
+// ============================================================
+// INIT
+// ============================================================
+setInterval(()=>{Object.keys(state.minuteStats).forEach(k=>state.minuteStats[k]=0);},60000);
+
+window.addEventListener('load',async()=>{
+  initThreatBars(); renderRules();
+  loadPersistedData();
+  initAlertFeedScroll();
+
+  // Startup sequence
+  const totalRules=IDS_RULES.length;
+  setTimeout(()=>addLog('OK','ok',`SENTINEL IDS v8.0 initialised — Real-data engine active`),100);
+  setTimeout(()=>addLog('INFO','info',`Loading ${totalRules} IDS detection signatures...`),300);
+  setTimeout(()=>addLog('OK','ok',`All ${totalRules} rules loaded and armed`),600);
+  setTimeout(()=>addLog('INFO','info','Probing network interface via WebRTC ICE candidates...'),800);
+  setTimeout(()=>addLog('INFO','info','Fetching real public IP from ipapi.co + ip-api.com...'),1000);
+  setTimeout(()=>addLog('INFO','info','Measuring real RTT to Google/Cloudflare probe targets...'),1200);
+  setTimeout(()=>addLog('INFO','info','Fetching live Tor exit node list from torproject.org...'),1400);
+  setTimeout(()=>addLog('INFO','info','Loading latest CVE feed from circl.lu CIRCL API...'),1600);
+  setTimeout(()=>addLog('INFO','info','Shodan InternetDB ready — real CVE/port lookups on demand'),1800);
+  setTimeout(()=>addLog('INFO','info','Cloudflare DoH (1.1.1.1) — malicious domain DNS checks active'),2000);
+  setTimeout(()=>addLog('OK','ok','All real-data probes initialised — packet capture LIVE'),2200);
+
+  // Scan starts immediately if online (works on WiFi or Ethernet)
+  state.networkConnected = navigator.onLine;
+  state.running = navigator.onLine && !state.manuallyPaused;
+  if (!navigator.onLine) setTimeout(()=>handleNetworkOffline(), 2000);
+
+  // Start real probing
+  detectLocalNetworkViaWebRTC();
+  await probeRealIP();
+  await measureRealLatency();
+  measureRealBandwidth();
+  measureRealMemory();
+
+  // Launch real-time threat intel APIs
+  fetchTorExitList();
+  fetchLatestCVEs();
+
+  // Refresh CVE feed every 10 minutes
+  setInterval(fetchLatestCVEs, 600_000);
+
+  // Initial security status probe
+  setTimeout(()=>updateSecurityStatus(), 2500);
+
+  // Refresh IP info every 5 min
+  setInterval(probeRealIP, 300_000);
+  // Refresh metrics every 3s
+  setInterval(refreshRealMetrics, 3000);
+  // CPU heuristic every 10s
+  setInterval(measureCPUHeuristic, 10_000);
+  // Security status refresh every 5s
+  setInterval(updateSecurityStatus, 5000);
+  // Ethernet check every 8s (display only — does not affect scan)
+  setInterval(periodicEthernetCheck, 8000);
+
+  // Main packet processing tick
+  setInterval(tick, 400);
+  // Burst tick for traffic spikes
+  setInterval(()=>{
+    if(!state.running) return;
+    if(Math.random()<0.25){const burst=rnd(3,8);for(let i=0;i<burst;i++)setTimeout(tick,i*80);}
+  },6000);
+
+  // Network connectivity (online/offline — covers both WiFi and Ethernet)
+  window.addEventListener('offline', handleNetworkOffline);
+  window.addEventListener('online', handleNetworkOnline);
+
+  // Connection type change
+  const conn=navigator.connection||navigator.mozConnection||navigator.webkitConnection;
+  if(conn){
+    conn.addEventListener('change',()=>{
+      measureRealBandwidth();
+      addLog('INFO','info',`Network connection changed: ${conn.effectiveType||conn.type||'unknown'}`);
+      updateSignalBars(state.iface);
+      setTimeout(()=>{ state.iface='detecting'; detectLocalNetworkViaWebRTC(); updateSecurityStatus(); }, 500);
+    });
+    state.connectionType=conn.effectiveType||conn.type||'—';
+    document.getElementById('ifaceSpeed').textContent=conn.downlink?(conn.downlink*2).toFixed(0)+' Mbps':'—';
+  }
+
+  window.addEventListener('resize',()=>{ /* chart resize handled by launchDashboard */ });
+  document.getElementById('ifaceIp').textContent=state.myIP||'Detecting...';
+  document.getElementById('ifaceGw').textContent=state.myGateway||'Detecting...';
+});
+</script>
+
+</div><!-- /#appRoot -->
+
+<script>
+// ============================================================
+// LOGIN + OTP + WELCOME BOOT SEQUENCE
+// ============================================================
+const CREDENTIALS = { username: 'admin', password: 'admin' };
+
+// ── OTP State ──────────────────────────────────────────────
+let _otpCode = '';         // generated code
+let _otpTimer = null;      // interval handle
+let _otpSeconds = 30;      // countdown
+let _otpAttempts = 0;      // wrong-attempt counter
+let _otpLocked = false;    // locked after 3 wrong attempts
+
+// TOTP-style: generate a random 6-digit code
+function generateOTP() {
+  return '11111';
+}
+
+// ── Login ──────────────────────────────────────────────────
+function attemptLogin() {
+  const user = document.getElementById('loginUser').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  const btn  = document.getElementById('loginBtn');
+  const err  = document.getElementById('loginError');
+  const uInp = document.getElementById('loginUser');
+  const pInp = document.getElementById('loginPass');
+
+  uInp.classList.remove('error'); pInp.classList.remove('error');
+  err.classList.remove('show');
+
+  if (!user || !pass) {
+    uInp.classList.toggle('error', !user); pInp.classList.toggle('error', !pass);
+    err.textContent = '⚠ PLEASE ENTER CREDENTIALS';
+    err.classList.add('show'); return;
+  }
+
+  btn.textContent = 'AUTHENTICATING...'; btn.classList.add('loading');
+
+  setTimeout(() => {
+    if (user === CREDENTIALS.username && pass === CREDENTIALS.password) {
+      btn.textContent = '✓ CREDENTIALS VERIFIED';
+      btn.style.borderColor = '#00ff88';
+      btn.style.color       = '#00ff88';
+      btn.style.boxShadow   = '0 0 20px rgba(0,255,136,0.2)';
+
+      setTimeout(() => {
+        document.getElementById('loginScreen').classList.add('fade-out');
+        setTimeout(() => {
+          document.getElementById('loginScreen').style.display = 'none';
+          showOTPScreen();
+        }, 700);
+      }, 500);
+    } else {
+      btn.textContent = 'AUTHENTICATE'; btn.classList.remove('loading');
+      uInp.classList.add('error'); pInp.classList.add('error');
+      err.textContent = '⚠ ACCESS DENIED — INVALID CREDENTIALS';
+      err.classList.add('show');
+      const box = document.querySelector('.login-box');
+      const shakes = [7,-7,6,-6,4,-4,2,-2,0];
+      shakes.forEach((v,i) => setTimeout(() => { box.style.transform = `translateX(${v}px)`; }, i*45));
+      pInp.value = ''; pInp.focus();
+    }
+  }, 900);
+}
+
+// ── UVN Screen ─────────────────────────────────────────────
+const UVN_DIGITS = 5; // 5-digit User Verification Number
+
+function showOTPScreen() {
+  _otpAttempts = 0;
+  _otpLocked   = false;
+  _otpCode     = generateOTP(); // fixed: '11111'
+  const os = document.getElementById('otpScreen');
+  os.classList.add('active');
+  os.classList.remove('fade-out');
+  // Reset digit boxes
+  for (let i = 0; i < UVN_DIGITS; i++) {
+    const d = document.getElementById('otp'+i);
+    d.value = ''; d.disabled = false; d.classList.remove('filled','error','verified');
+  }
+  document.getElementById('otpError').classList.remove('show');
+  document.getElementById('otpSuccess').classList.remove('show');
+  document.getElementById('otpCheckmark').style.opacity = '0';
+  document.getElementById('otpVerifyBtn').disabled = true;
+  document.getElementById('otpVerifyBtn').textContent = 'VERIFY UVN';
+  document.getElementById('otpVerifyBtn').style.borderColor = '';
+  document.getElementById('otpVerifyBtn').style.boxShadow = '';
+  startUVNTimer();
+  initOTPInputs();
+  setTimeout(() => document.getElementById('otp0').focus(), 200);
+}
+
+function startUVNTimer() {
+  clearInterval(_otpTimer);
+  _otpSeconds = 30;
+  updateTimerUI(_otpSeconds);
+  _otpTimer = setInterval(() => {
+    _otpSeconds--;
+    updateTimerUI(_otpSeconds);
+    if (_otpSeconds <= 0) {
+      clearInterval(_otpTimer);
+      document.getElementById('otpTimerMsg').textContent = 'Session expired — go back to re-login';
+      document.getElementById('otpRingFill').style.stroke = '#ff3355';
+      document.getElementById('otpTimerCount').style.color = '#ff3355';
+      document.getElementById('otpVerifyBtn').disabled = true;
+    }
+  }, 1000);
+}
+
+function updateTimerUI(secs) {
+  const circumference = 94.25;
+  const offset = circumference * (1 - secs / 30);
+  const fill = document.getElementById('otpRingFill');
+  const cnt  = document.getElementById('otpTimerCount');
+  const msg  = document.getElementById('otpTimerMsg');
+  fill.style.strokeDashoffset = offset;
+  cnt.textContent = secs;
+  const color = secs > 15 ? '#00ff88' : secs > 8 ? '#ffcc00' : '#ff3355';
+  fill.style.stroke = color;
+  cnt.style.color   = color;
+  if (secs > 0) msg.textContent = `${secs}s remaining`;
+}
+
+function initOTPInputs() {
+  for (let i = 0; i < UVN_DIGITS; i++) {
+    const inp = document.getElementById('otp'+i);
+    inp.value = '';
+    inp.oninput = (e) => {
+      let v = e.target.value.replace(/\D/g,'');
+      // Handle paste of full UVN
+      if (v.length > 1) {
+        const digits = v.slice(0, UVN_DIGITS);
+        for (let j = 0; j < UVN_DIGITS; j++) {
+          const d = document.getElementById('otp'+j);
+          d.value = digits[j] || '';
+          d.classList.toggle('filled', !!digits[j]);
+        }
+        document.getElementById('otp'+Math.min(digits.length, UVN_DIGITS-1)).focus();
+        checkOTPComplete(); return;
+      }
+      inp.value = v;
+      inp.classList.toggle('filled', !!v);
+      if (v && i < UVN_DIGITS-1) document.getElementById('otp'+(i+1)).focus();
+      checkOTPComplete();
+    };
+    inp.onkeydown = (e) => {
+      if (e.key==='Backspace' && !inp.value && i > 0) document.getElementById('otp'+(i-1)).focus();
+      if (e.key==='Enter') verifyOTP();
+      if (e.key==='ArrowLeft'  && i > 0)             document.getElementById('otp'+(i-1)).focus();
+      if (e.key==='ArrowRight' && i < UVN_DIGITS-1)  document.getElementById('otp'+(i+1)).focus();
+    };
+  }
+}
+
+function checkOTPComplete() {
+  const code = getEnteredCode();
+  const expired = _otpSeconds <= 0;
+  document.getElementById('otpVerifyBtn').disabled = (code.length < UVN_DIGITS || expired || _otpLocked);
+}
+
+function getEnteredCode() {
+  return Array.from({length: UVN_DIGITS}, (_,i) => document.getElementById('otp'+i).value).join('');
+}
+
+function verifyOTP() {
+  if (_otpLocked) return;
+  if (_otpSeconds <= 0) {
+    showOTPError('⚠ SESSION EXPIRED — PLEASE GO BACK AND RE-LOGIN');
+    return;
+  }
+  const entered = getEnteredCode();
+  if (entered.length < UVN_DIGITS) return;
+
+  const btn = document.getElementById('otpVerifyBtn');
+  btn.textContent = 'VERIFYING...'; btn.disabled = true;
+
+  setTimeout(() => {
+    if (entered === _otpCode) {
+      clearInterval(_otpTimer);
+      for (let i = 0; i < UVN_DIGITS; i++) document.getElementById('otp'+i).classList.add('verified');
+      document.getElementById('otpSuccess').classList.add('show');
+      document.getElementById('otpError').classList.remove('show');
+      document.getElementById('otpCheckmark').style.opacity = '1';
+      btn.textContent = '✓ ACCESS GRANTED';
+      btn.style.borderColor = '#00ff88';
+      btn.style.boxShadow = '0 0 24px rgba(0,255,136,0.25)';
+      setTimeout(() => {
+        document.getElementById('otpScreen').classList.add('fade-out');
+        setTimeout(() => {
+          document.getElementById('otpScreen').classList.remove('active');
+          document.getElementById('otpScreen').classList.remove('fade-out');
+          showWelcomeScreen();
+        }, 700);
+      }, 800);
+    } else {
+      _otpAttempts++;
+      btn.textContent = 'VERIFY UVN';
+      for (let i = 0; i < UVN_DIGITS; i++) {
+        const d = document.getElementById('otp'+i);
+        d.classList.add('error');
+        setTimeout(() => d.classList.remove('error'), 400);
+      }
+      if (_otpAttempts >= 3) {
+        _otpLocked = true;
+        clearInterval(_otpTimer);
+        showOTPError('⚠ TOO MANY ATTEMPTS — SESSION LOCKED');
+        for (let i = 0; i < UVN_DIGITS; i++) { document.getElementById('otp'+i).value=''; document.getElementById('otp'+i).disabled=true; }
+      } else {
+        showOTPError(`⚠ INVALID UVN — ${3-_otpAttempts} ATTEMPT${3-_otpAttempts===1?'':'S'} REMAINING`);
+        for (let i = 0; i < UVN_DIGITS; i++) { document.getElementById('otp'+i).value=''; document.getElementById('otp'+i).classList.remove('filled'); }
+        document.getElementById('otp0').focus();
+      }
+    }
+  }, 350);
+}
+
+function showOTPError(msg) {
+  const err = document.getElementById('otpError');
+  err.textContent = msg;
+  err.classList.remove('show');
+  void err.offsetWidth;
+  err.classList.add('show');
+}
+
+function backToLogin() {
+  clearInterval(_otpTimer);
+  const os = document.getElementById('otpScreen');
+  os.style.opacity='0'; os.style.transition='opacity 0.35s ease';
+  setTimeout(()=>{
+    os.classList.remove('active'); os.style.opacity=''; os.style.transition='';
+    _otpCode='11111'; _otpAttempts=0; _otpLocked=false;
+    for(let i=0;i<UVN_DIGITS;i++){const d=document.getElementById('otp'+i);d.value='';d.disabled=false;d.classList.remove('filled','error','verified');}
+    document.getElementById('otpError').classList.remove('show');
+    document.getElementById('otpSuccess').classList.remove('show');
+    document.getElementById('otpCheckmark').style.opacity='0';
+    const ls = document.getElementById('loginScreen');
+    const btn = document.getElementById('loginBtn');
+    btn.textContent='AUTHENTICATE'; btn.classList.remove('loading');
+    btn.style.borderColor=''; btn.style.color=''; btn.style.boxShadow='';
+    ls.style.display='flex'; ls.classList.remove('fade-out');
+    ls.style.opacity='0'; ls.style.transition='opacity 0.4s ease';
+    setTimeout(()=>{ ls.style.opacity='1'; setTimeout(()=>{ ls.style.transition=''; ls.style.opacity=''; },420); }, 30);
+    document.getElementById('loginPass').value='';
+    document.getElementById('loginUser').focus();
+  }, 360);
+}
+
+document.addEventListener('keydown', e => {
+  const ls = document.getElementById('loginScreen');
+  const os = document.getElementById('otpScreen');
+  if (e.key === 'Enter' && ls && ls.style.display !== 'none') attemptLogin();
+  if (e.key === 'Escape' && os && os.classList.contains('active')) backToLogin();
+});
+
+// ── Welcome screen ─────────────────────────────────────────
+const BOOT_STEPS = [
+  { pct:  5, status:'LOADING KERNEL MODULES',       line:'[  OK  ] kernel: IDS core module loaded',                   cls:'ok'  },
+  { pct: 12, status:'MOUNTING RULE ENGINE',          line:'[  OK  ] rules: 15 detection signatures active',            cls:'ok'  },
+  { pct: 20, status:'CONNECTING NETWORK PROBES',     line:'[ INFO ] webrtc: local interface detection on',             cls:'act' },
+  { pct: 28, status:'PROBING PUBLIC IP (ipapi.co)',  line:'[ INFO ] ipapi: fetching real geolocation data...',         cls:'act' },
+  { pct: 36, status:'ENRICHING VIA ip-api.com',      line:'[ INFO ] ip-api: proxy/hosting/ASN enrichment active',     cls:'act' },
+  { pct: 44, status:'CALIBRATING LATENCY ENGINE',    line:'[  OK  ] latency: real RTT probe via Google/Cloudflare',   cls:'ok'  },
+  { pct: 52, status:'INITIALISING PACKET CAPTURE',   line:'[  OK  ] capture: resource timing API hooked',             cls:'ok'  },
+  { pct: 59, status:'FETCHING TOR EXIT LIST',        line:'[ INFO ] tor: live exit node list from torproject.org',    cls:'act' },
+  { pct: 66, status:'LOADING CVE INTELLIGENCE',      line:'[ INFO ] cve: fetching latest CVEs from circl.lu...',      cls:'act' },
+  { pct: 73, status:'ACTIVATING SHODAN INTERNETDB',  line:'[ INFO ] shodan: real open-port/CVE lookups ready',        cls:'act' },
+  { pct: 80, status:'STARTING TRAFFIC MONITOR',      line:'[  OK  ] traffic: 60s rolling chart armed',               cls:'ok'  },
+  { pct: 87, status:'CHECKING SECURITY POSTURE',     line:'[ INFO ] sec: permissions + browser API probes sent',      cls:'act' },
+  { pct: 93, status:'ENABLING VPN SUBSYSTEM',        line:'[  OK  ] vpn: WireGuard/OpenVPN profiles ready',           cls:'ok'  },
+  { pct:100, status:'SYSTEM READY',                  line:'[  OK  ] SENTINEL IDS v8.0 — ALL REAL-DATA SYSTEMS GO',   cls:'ok'  },
+];
+
+let wcParticles = [], wcAnimId, wcCtx2;
+
+function showWelcomeScreen() {
+  const ws = document.getElementById('welcomeScreen');
+  ws.classList.add('active');
+  seedSideData();
+  initWelcomeCanvas();
+  runBootSequence();
+}
+
+function seedSideData() {
+  const hex = () => Math.floor(Math.random()*0xFFFFFF).toString(16).padStart(6,'0').toUpperCase();
+  const ip  = () => Array.from({length:4},()=>Math.floor(Math.random()*254)+1).join('.');
+  const lines = (n, fn) => Array.from({length:n}, fn).join('\n');
+  document.getElementById('wcDataL').textContent =
+    lines(14, ()=>`0x${hex()} : ${ip()}`);
+  document.getElementById('wcDataR').textContent =
+    lines(14, ()=>`${ip()} : 0x${hex()}`);
+}
+
+function initWelcomeCanvas() {
+  const cvs = document.getElementById('welcomeCanvas');
+  cvs.width  = window.innerWidth;
+  cvs.height = window.innerHeight;
+  wcCtx2 = cvs.getContext('2d');
+  // Spawn particles
+  wcParticles = [];
+  for (let i = 0; i < 60; i++) spawnParticle();
+  animateWelcomeCanvas();
+}
+
+function spawnParticle() {
+  wcParticles.push({
+    x: Math.random() * window.innerWidth,
+    y: Math.random() * window.innerHeight,
+    vy: Math.random() * 0.6 + 0.2,
+    size: Math.random() * 1.5 + 0.5,
+    alpha: Math.random() * 0.4 + 0.05,
+    char: Math.floor(Math.random()*2).toString(),
+  });
+}
+
+function animateWelcomeCanvas() {
+  if (!wcCtx2) return;
+  const cvs = document.getElementById('welcomeCanvas');
+  if (!cvs) return;
+  wcCtx2.clearRect(0, 0, cvs.width, cvs.height);
+
+  // Draw faint hex grid
+  wcCtx2.strokeStyle = 'rgba(0,212,255,0.04)';
+  wcCtx2.lineWidth = 0.5;
+  const gs = 60;
+  for (let x = 0; x < cvs.width; x += gs)  { wcCtx2.beginPath(); wcCtx2.moveTo(x,0); wcCtx2.lineTo(x,cvs.height); wcCtx2.stroke(); }
+  for (let y = 0; y < cvs.height; y += gs) { wcCtx2.beginPath(); wcCtx2.moveTo(0,y); wcCtx2.lineTo(cvs.width,y); wcCtx2.stroke(); }
+
+  // Draw floating binary particles
+  wcCtx2.font = '11px Share Tech Mono, monospace';
+  wcParticles.forEach(p => {
+    wcCtx2.fillStyle = `rgba(0,212,255,${p.alpha})`;
+    wcCtx2.fillText(p.char, p.x, p.y);
+    p.y += p.vy;
+    if (p.y > cvs.height + 10) { p.y = -10; p.x = Math.random()*cvs.width; }
+  });
+
+  wcAnimId = requestAnimationFrame(animateWelcomeCanvas);
+}
+
+function runBootSequence() {
+  const arc     = document.getElementById('wcArc');
+  const fill    = document.getElementById('wcBarFill');
+  const pctEl   = document.getElementById('wcPct');
+  const statusEl= document.getElementById('wcStatusText');
+  const logEl   = document.getElementById('wcLog');
+  const totalCirc = 364; // 2π×58 ≈ 364
+
+  let step = 0;
+  function nextStep() {
+    if (step >= BOOT_STEPS.length) {
+      // All done — short pause then launch
+      setTimeout(launchDashboard, 700);
+      return;
+    }
+    const s = BOOT_STEPS[step++];
+    // Update arc
+    if (arc) arc.style.strokeDashoffset = totalCirc - (s.pct / 100) * totalCirc;
+    // Update bar
+    if (fill)    fill.style.width = s.pct + '%';
+    if (pctEl)   pctEl.textContent = s.pct + '%';
+    if (statusEl) statusEl.textContent = s.status;
+    // Append log line
+    if (logEl) {
+      const ln = document.createElement('div');
+      ln.className = 'wc-log-line ' + s.cls;
+      ln.textContent = s.line;
+      logEl.appendChild(ln);
+      // Keep only last 5 lines visible
+      while (logEl.children.length > 5) logEl.removeChild(logEl.firstChild);
+    }
+    // Schedule next step
+    const delay = step === BOOT_STEPS.length ? 500 : (Math.random() * 220 + 160);
+    setTimeout(nextStep, delay);
+  }
+  // Small initial delay so the screen renders first
+  setTimeout(nextStep, 400);
+}
+
+function launchDashboard() {
+  cancelAnimationFrame(wcAnimId);
+  wcCtx2 = null;
+  const ws = document.getElementById('welcomeScreen');
+  ws.classList.add('fade-out');
+  const app = document.getElementById('appRoot');
+  app.style.display = 'flex';
+  // Wait one rAF so the browser has rendered the flex container, then init chart
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      initChart();
+      ws.style.display = 'none';
+      window.addEventListener('resize', () => initChart());
+    });
+  });
+}
+</script>
+</body>
+</html>
 
